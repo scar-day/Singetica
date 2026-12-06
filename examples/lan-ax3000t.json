@@ -1,0 +1,53 @@
+{
+  "log": {
+    "level": "warn"
+  },
+  "dns": {
+    "servers": [
+      { "type": "local", "tag": "system-dns" }
+    ],
+    "final": "system-dns"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "lan-in",
+      "interface_name": "singetica0",
+      "address": ["172.30.255.1/30", "fdfe:dcba:9876::1/126"],
+      "stack": "system",
+      "auto_route": true,
+      "auto_redirect": true,
+      "include_interface": ["br-lan"]
+    }
+  ],
+  "outbounds": [
+    { "type": "direct", "tag": "direct" },
+    { "type": "selector", "tag": "sub-selection", "outbounds": ["direct"], "default": "direct" }
+  ],
+  "http_clients": [
+    { "tag": "rules-http" }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_http_client": "rules-http",
+    "default_domain_resolver": "system-dns",
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "youtube",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/youtube.srs",
+        "update_interval": "24h"
+      }
+    ],
+    "rules": [
+      { "port": 53, "action": "hijack-dns" },
+      { "action": "sniff", "timeout": "250ms" },
+      { "rule_set": ["youtube"], "action": "route", "outbound": "sub-selection" }
+    ],
+    "final": "direct"
+  },
+  "experimental": {
+    "cache_file": { "enabled": true }
+  }
+}

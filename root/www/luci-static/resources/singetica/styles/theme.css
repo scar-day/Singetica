@@ -1,0 +1,93 @@
+.sg-root,
+.sg-modal-backdrop {
+	--sg-bg: var(--background-color-high, #222222);
+	--sg-card: #292929;
+	--sg-card-2: #323232;
+	--sg-modal-bg: #262626;
+	--sg-hover: rgba(255, 255, 255, 0.06);
+	--sg-border: var(--border-color-medium, #3e3e3e);
+	--sg-border-strong: var(--border-color-high, #565656);
+	--sg-text: var(--text-color-highest, #f0f0f0);
+	--sg-muted: #a3a3a3;
+	--sg-accent: var(--success-color-high, #10b981);
+	--sg-accent-soft: rgba(16, 185, 129, 0.14);
+	--sg-accent-2: var(--primary-color-high, #4da1c0);
+	--sg-accent-2-soft: rgba(77, 161, 192, 0.16);
+	--sg-warn: #f59e0b;
+	--sg-warn-soft: rgba(245, 158, 11, 0.15);
+	--sg-danger: #ef4444;
+	--sg-danger-soft: rgba(239, 68, 68, 0.15);
+	--sg-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+	--sg-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.30);
+	--sg-logs-bg: #181818;
+	--sg-logs-fg: #e5e5e5;
+	--sg-tooltip-bg: rgba(28, 28, 28, 0.94);
+	--sg-tooltip-fg: #f5f5f5;
+	font-family: var(--font-sans, inherit);
+	font-size: 14px;
+	line-height: 1.45;
+	color: var(--sg-text);
+	color-scheme: dark;
+}
+
+:root[data-sg-scheme="light"] .sg-root,
+:root[data-sg-scheme="light"] .sg-modal-backdrop,
+:root[data-theme="light"] .sg-root,
+:root[data-theme="light"] .sg-modal-backdrop,
+:root[data-darkmode="false"] .sg-root,
+:root[data-darkmode="false"] .sg-modal-backdrop {
+	--sg-bg: var(--background-color-low, #f3f4f6);
+	--sg-card: var(--background-color-high, #ffffff);
+	--sg-card-2: var(--background-color-medium, #f6f7f9);
+	--sg-modal-bg: var(--background-color-high, #ffffff);
+	--sg-hover: rgba(15, 23, 42, 0.05);
+	--sg-border: var(--border-color-medium, #dcdcdc);
+	--sg-border-strong: var(--border-color-high, #bdbdbd);
+	--sg-text: var(--text-color-highest, #1f2937);
+	--sg-muted: #64748b;
+	--sg-accent: #059669;
+	--sg-accent-soft: rgba(5, 150, 105, 0.11);
+	--sg-accent-2: var(--primary-color-high, #1976d2);
+	--sg-accent-2-soft: rgba(25, 118, 210, 0.10);
+	--sg-warn: #d97706;
+	--sg-warn-soft: rgba(217, 119, 6, 0.12);
+	--sg-danger: #dc2626;
+	--sg-danger-soft: rgba(220, 38, 38, 0.10);
+	--sg-shadow: 0 1px 4px rgba(15, 23, 42, 0.07);
+	--sg-shadow-hover: 0 6px 16px rgba(15, 23, 42, 0.10);
+	--sg-logs-bg: #1e1e1e;
+	--sg-logs-fg: #e5e7eb;
+	--sg-tooltip-bg: rgba(255, 255, 255, 0.96);
+	--sg-tooltip-fg: #111827;
+	color-scheme: light;
+}
+
+:root[data-sg-theme="proton2025"][data-sg-scheme="dark"] .sg-root,
+:root[data-sg-theme="proton2025"][data-sg-scheme="dark"] .sg-modal-backdrop {
+	--sg-bg: var(--proton-bg-solid, #0f1419);
+	--sg-card: var(--proton-card-solid, #161c26);
+	--sg-card-2: rgba(255, 255, 255, 0.04);
+	--sg-modal-bg: var(--proton-card-solid, #161c26);
+	--sg-hover: var(--proton-bg-hover, rgba(255, 255, 255, 0.07));
+	--sg-border: rgba(255, 255, 255, 0.10);
+	--sg-border-strong: rgba(255, 255, 255, 0.20);
+	--sg-text: var(--proton-fg, #f5f7fa);
+	--sg-muted: var(--proton-muted, #9299a8);
+	--sg-accent-2: var(--proton-accent, #5e9eff);
+	--sg-tooltip-bg: var(--proton-tooltip-bg, rgba(18, 22, 30, 0.94));
+}
+
+:root[data-sg-theme="openwrt2020"] .sg-root,
+:root[data-sg-theme="openwrt2020"] .sg-modal-backdrop {
+	--sg-accent-2: var(--main-bright-color, #00B5E2);
+	--sg-card-2: #f4f6f8;
+}
+
+:root[data-sg-theme="bootstrap"][data-sg-scheme="dark"] .sg-root,
+:root[data-sg-theme="bootstrap"][data-sg-scheme="dark"] .sg-modal-backdrop {
+	--sg-card: #282828;
+	--sg-card-2: #313131;
+	--sg-modal-bg: #262626;
+	--sg-border: #3d3d3d;
+	--sg-border-strong: #545454;
+}

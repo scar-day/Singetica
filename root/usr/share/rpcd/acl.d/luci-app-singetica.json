@@ -1,0 +1,29 @@
+{
+  "luci-app-singetica": {
+    "description": "Singetica — управление sing-box, хостами, пингом и дашбордом",
+    "read": {
+      "ubus": {
+        "luci.singetica": ["status", "connections", "rules", "hosts", "logs", "metrics"]
+      }
+    },
+    "write": {
+      "ubus": {
+        "luci.singetica": [
+          "profile",
+          "save",
+          "stage",
+          "subscribe",
+          "service",
+          "select",
+          "delay",
+          "ping",
+          "close_connection",
+          "parse_link",
+          "check_url",
+          "masquerade",
+          "probe_subscription"
+        ]
+      }
+    }
+  }
+}
