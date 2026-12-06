@@ -1,5 +1,7 @@
 # Справочник RPC API (`ubus`)
 
+[English](en/api.md)
+
 Бэкенд регистрирует на шине `ubus` объект **`luci.singetica`** ([`root/usr/share/rpcd/ucode/singetica.uc`](../root/usr/share/rpcd/ucode/singetica.uc)). Все 19 методов разделены в ACL [`luci-app-singetica.json`](../root/usr/share/rpcd/acl.d/luci-app-singetica.json) на права `read` (6 методов) и `write` (13 методов).
 
 Если обработчик обнаружил ошибку, он возвращает объект с полем `error`. Для скрипта, вызывающего `ubus call`, успешное завершение команды само по себе ещё не подтверждает результат операции. При проверке подписки или адреса читайте также `ok` и `status` в ответе метода.

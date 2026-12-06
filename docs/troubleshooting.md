@@ -1,5 +1,7 @@
 # Диагностика и решение проблем
 
+[English](en/troubleshooting.md)
+
 ## Служба не запускается: «Уже работает другой sing-box»
 
 **Причина**: `prepare.uc` обнаружил процесс `sing-box` в `/proc/[0-9]*/comm`, запущенный с другим конфигом (не `/var/run/singetica/config.json`), например сервис `forkop`.

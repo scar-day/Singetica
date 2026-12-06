@@ -1,5 +1,7 @@
 # Архитектура Singetica
 
+[English](en/architecture.md)
+
 Singetica работает поверх стандартного стека OpenWrt (`LuCI` → `uhttpd`/`rpcd` → `ubus` → `ucode` → `sing-box` + `procd`) без сторонних веб-серверов, Node.js на роутере или отдельных демонов панели.
 
 ## Поток данных и управление

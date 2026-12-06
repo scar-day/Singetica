@@ -1,14 +1,16 @@
 # Singetica
 
-Singetica — панель LuCI для управления `sing-box` на OpenWrt. В ней можно обновлять подписки, назначать прокси устройствам и доменам, а по активным соединениям проверять, какое правило сработало и через какой узел пошёл трафик.
+[Русский](README.ru.md) · English
 
-## Документация
+Singetica is a LuCI dashboard for managing `sing-box` on OpenWrt. Use it to update subscriptions, route traffic by device or domain, and inspect active connections to see which rule matched and which proxy carried the traffic.
 
-- [Установка и обновление](docs/installation.md) — зависимости, сборка ядра, автономный установщик и пакет `.apk`.
-- [Первый запуск](docs/first-run.md) — настройка TUN-профиля и проверка маршрута устройства в локальной сети.
-- [Возможности панели](docs/features.md) — подписки, прокси-группы, правила для устройств, геобазы и метрики.
-- [Диагностика](docs/troubleshooting.md) — ошибки запуска, DNS, загрузка подписок и нехватка места.
-- [Архитектура](docs/architecture.md) — модули LuCI и ucode, хранение профиля и управление службой.
-- [Справочник RPC API](docs/api.md) — методы `luci.singetica`, права доступа и примеры вызовов через `ubus`.
+## Documentation
 
-[Лицензия ядра sing-box](SING-BOX-LICENSE)
+- [Installation and updates](docs/en/installation.md) covers dependencies, core builds, the standalone installer, and the `.apk` package.
+- [First run](docs/en/first-run.md) walks through loading a TUN profile and verifying a LAN device's route.
+- [Dashboard features](docs/en/features.md) covers subscriptions, proxy groups, device rules, rule sets, and metrics.
+- [Troubleshooting](docs/en/troubleshooting.md) covers startup, DNS, subscription, and storage issues.
+- [Architecture](docs/en/architecture.md) describes the LuCI and ucode modules, profile storage, and service lifecycle.
+- [RPC API reference](docs/en/api.md) lists the `luci.singetica` methods, access permissions, and example `ubus` calls.
+
+[sing-box core license](SING-BOX-LICENSE)
