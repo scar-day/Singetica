@@ -83,8 +83,8 @@ function endpoint(value) {
 }
 
 function transport(node, kind, path, host, service) {
-	switch (kind) {
-	case null: case '': case 'tcp':
+	switch (lc(trim(kind ?? ''))) {
+	case '': case 'tcp': case 'raw': case 'none':
 		return;
 	case 'ws':
 		node.transport = { type: 'ws', path: path || '/' };
@@ -105,8 +105,18 @@ function transport(node, kind, path, host, service) {
 	}
 }
 
+function normalizeRealityPublicKey(pbk) {
+	return replace(replace(replace(trim(pbk ?? ''), /[[:space:]=]+/g, ''), /\+/g, '-'), /\//g, '_');
+}
+
+function validUtlsFingerprint(fp) {
+	const v = lc(trim(fp ?? ''));
+	const allowed = ['chrome', 'firefox', 'edge', 'safari', '360', 'qq', 'ios', 'android', 'random', 'randomized'];
+	return index(allowed, v) >= 0 ? v : null;
+}
+
 function tls(node, params, fallback) {
-	const security = params.security;
+	const security = lc(trim(params.security ?? ''));
 	if (security && security != 'tls' && security != 'reality' && security != 'none')
 		die('Неподдерживаемый режим TLS');
 	if (security == 'none' || (!security && !fallback))
@@ -118,12 +128,16 @@ function tls(node, params, fallback) {
 		node.tls.insecure = true;
 	if (params.alpn)
 		node.tls.alpn = split(params.alpn, ',');
-	if (params.fp || security == 'reality')
-		node.tls.utls = { enabled: true, fingerprint: params.fp || 'chrome' };
+	const fp = validUtlsFingerprint(params.fp);
 	if (security == 'reality') {
-		if (!params.pbk)
+		const pbk = normalizeRealityPublicKey(params.pbk);
+		if (!pbk)
 			die('Отсутствует публичный ключ Reality');
-		node.tls.reality = { enabled: true, public_key: params.pbk, short_id: params.sid || '' };
+		node.tls.utls = { enabled: true, fingerprint: fp || 'chrome' };
+		node.tls.reality = { enabled: true, public_key: pbk, short_id: trim(params.sid ?? params.shortId ?? '') };
+	}
+	else if (fp) {
+		node.tls.utls = { enabled: true, fingerprint: fp };
 	}
 }
 
@@ -188,8 +202,11 @@ function shareLink(link) {
 		if (params.encryption && params.encryption != 'none')
 			die('Неподдерживаемое шифрование VLESS');
 		node.uuid = decode(auth[1]);
-		if (params.flow)
-			node.flow = params.flow;
+		let flow = trim(params.flow ?? '');
+		if (flow == 'xtls-rprx-vision-udp443')
+			flow = 'xtls-rprx-vision';
+		if (flow && lc(flow) != 'none')
+			node.flow = flow;
 	}
 	else {
 		node.password = decode(auth[1]);
@@ -201,7 +218,7 @@ function shareLink(link) {
 		node.obfs = { type: 'salamander', password: params['obfs-password'] };
 	}
 	if (node.type != 'hysteria2')
-		transport(node, params.type, params.path, params.host, params.serviceName);
+		transport(node, params.type, params.path, params.host, params.serviceName || params.service_name);
 	return node;
 }
 
