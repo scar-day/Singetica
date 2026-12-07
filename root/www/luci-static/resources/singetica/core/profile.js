@@ -265,11 +265,62 @@ function deleteGroup(profile, tag) {
 	return next;
 }
 
+function isLogicalRuleSetInvert(rule, tag) {
+	if (!rule || rule.type !== 'logical' || rule.mode !== 'and' || !Array.isArray(rule.rules))
+		return false;
+	return rule.rules.some(function(sub) {
+		return sub && sub.invert === true && Array.isArray(sub.rule_set) && (!tag || sub.rule_set.indexOf(tag) >= 0);
+	});
+}
+
+function getLogicalSourceCidrs(rule) {
+	if (!rule || rule.type !== 'logical' || !Array.isArray(rule.rules)) return [];
+	var out = [];
+	rule.rules.forEach(function(sub) {
+		if (sub && Array.isArray(sub.source_ip_cidr))
+			sub.source_ip_cidr.forEach(function(c) { if (out.indexOf(c) < 0) out.push(c); });
+	});
+	return out;
+}
+
 function detachRuleSetTagFromRules(rules, tag) {
 	if (!Array.isArray(rules) || !tag) return rules || [];
 	var out = [];
 	rules.forEach(function(r) {
-		if (!r || !Array.isArray(r.rule_set) || r.rule_set.indexOf(tag) < 0) {
+		if (!r) return;
+		if (r.type === 'logical' && Array.isArray(r.rules)) {
+			var changed = false;
+			var nextSubs = [];
+			r.rules.forEach(function(sub) {
+				if (!sub || !Array.isArray(sub.rule_set) || sub.rule_set.indexOf(tag) < 0) {
+					if (sub) nextSubs.push(sub);
+					return;
+				}
+				changed = true;
+				var subCopy = sgFmt.cloneJson(sub);
+				subCopy.rule_set = subCopy.rule_set.filter(function(t) { return t !== tag; });
+				if (!subCopy.rule_set.length) delete subCopy.rule_set;
+				var subHasAny = MATCHER_KEYS.some(function(k) {
+					var v = subCopy[k];
+					return Array.isArray(v) ? v.length > 0 : !!v;
+				}) || !!subCopy.ip_is_private || !!subCopy.source_ip_is_private;
+				if (subHasAny) nextSubs.push(subCopy);
+			});
+			if (!changed) {
+				out.push(r);
+				return;
+			}
+			var stillHasRuleSet = nextSubs.some(function(sub) {
+				return Array.isArray(sub.rule_set) && sub.rule_set.length > 0;
+			});
+			if (stillHasRuleSet && nextSubs.length) {
+				var logicalCopy = sgFmt.cloneJson(r);
+				logicalCopy.rules = nextSubs;
+				out.push(logicalCopy);
+			}
+			return;
+		}
+		if (!Array.isArray(r.rule_set) || r.rule_set.indexOf(tag) < 0) {
 			out.push(r);
 			return;
 		}
@@ -291,13 +342,28 @@ function findRuleSetUsages(profile, tag) {
 	var fakeTag = findFakeIpServer(profile);
 	var usages = [];
 	routeRules.forEach(function(r, idx) {
-		if (r && Array.isArray(r.rule_set) && r.rule_set.indexOf(tag) >= 0) {
+		if (!r) return;
+		if (Array.isArray(r.rule_set) && r.rule_set.indexOf(tag) >= 0) {
 			usages.push({
 				index: idx,
 				action: r.action || (r.outbound ? 'route' : 'route'),
 				outbound: r.outbound || '',
 				source_ip_cidr: r.source_ip_cidr || [],
+				invert: !!r.invert,
 				shared: r.rule_set.length > 1
+			});
+		}
+		else if (isLogicalRuleSetInvert(r, tag)) {
+			var subMatch = r.rules.find(function(sub) {
+				return sub && sub.invert === true && Array.isArray(sub.rule_set) && sub.rule_set.indexOf(tag) >= 0;
+			});
+			usages.push({
+				index: idx,
+				action: r.action || (r.outbound ? 'route' : 'route'),
+				outbound: r.outbound || '',
+				source_ip_cidr: getLogicalSourceCidrs(r),
+				invert: true,
+				shared: (subMatch?.rule_set?.length || 0) > 1
 			});
 		}
 	});
@@ -355,21 +421,34 @@ function configureGeobase(profile, opts) {
 	next.route.rules = detachRuleSetTagFromRules(next.route.rules, tag);
 	if (next.dns?.rules) next.dns.rules = detachRuleSetTagFromRules(next.dns.rules, tag);
 
+	var invert = !!opts.invert;
 	if (opts.policy === 'route' || opts.policy === 'reject') {
-		var rule = { action: opts.policy, rule_set: [tag] };
 		var inbounds = detectDefaultInbounds(next);
-		if (inbounds.length) rule.inbound = inbounds;
-		if (opts.policy === 'route') {
-			if (!opts.outbound) throw new Error('Выберите целевой Outbound');
-			rule.outbound = opts.outbound;
-		}
 		var srcs = Array.isArray(opts.source_ip_cidr) ? opts.source_ip_cidr : sgFmt.splitList(opts.source_ip_cidr).map(sgFmt.normalizeCidr);
-		if (srcs.length) rule.source_ip_cidr = srcs;
-		next.route.rules.splice(findRouteInsertIndex(next.route.rules), 0, rule);
+		if (opts.policy === 'route' && !opts.outbound)
+			throw new Error('Выберите целевой Outbound');
+
+		if (invert) {
+			var subRules = [];
+			if (inbounds.length) subRules.push({ inbound: inbounds });
+			subRules.push({ ip_is_private: true, invert: true });
+			if (srcs.length) subRules.push({ source_ip_cidr: srcs });
+			subRules.push({ rule_set: [tag], invert: true });
+			var logicalRule = { type: 'logical', mode: 'and', rules: subRules, action: opts.policy };
+			if (opts.policy === 'route') logicalRule.outbound = opts.outbound;
+			next.route.rules.push(logicalRule);
+		}
+		else {
+			var rule = { action: opts.policy, rule_set: [tag] };
+			if (inbounds.length) rule.inbound = inbounds;
+			if (opts.policy === 'route') rule.outbound = opts.outbound;
+			if (srcs.length) rule.source_ip_cidr = srcs;
+			next.route.rules.splice(findRouteInsertIndex(next.route.rules), 0, rule);
+		}
 	}
 
 	var fakeTag = findFakeIpServer(next);
-	if (opts.syncFakeIp && fakeTag) {
+	if (opts.syncFakeIp && !invert && fakeTag) {
 		next.dns = next.dns || {};
 		next.dns.rules = next.dns.rules || [];
 		var insertAt = next.dns.rules.findIndex(function(r) { return r && r.server === fakeTag; });
@@ -381,6 +460,149 @@ function configureGeobase(profile, opts) {
 			rule_set: [tag]
 		};
 		next.dns.rules.splice(insertAt >= 0 ? insertAt : next.dns.rules.length, 0, dnsRule);
+	}
+
+	return next;
+}
+
+function getDirectOutboundTag(profile) {
+	var directs = getOutboundCategories(profile).directs;
+	var found = directs.find(function(o) { return o.type === 'direct'; });
+	return found ? found.tag : 'direct';
+}
+
+function isSimpleDirectBypassRule(rule, directTag) {
+	return !!(rule && rule.type !== 'logical' && rule.action !== 'reject'
+		&& rule.outbound === directTag && !rule.invert && !rule.source_ip_cidr?.length);
+}
+
+function isSimpleDirectDomainOnlyRule(rule, directTag) {
+	if (!isSimpleDirectBypassRule(rule, directTag)) return false;
+	return Array.isArray(rule.domain_suffix) && rule.domain_suffix.length > 0
+		&& !rule.rule_set?.length && !rule.domain?.length && !rule.domain_keyword?.length
+		&& !rule.domain_regex && !rule.ip_cidr?.length && !rule.ip_is_private;
+}
+
+function findBypassInsertIndex(rules) {
+	var idx = findRouteInsertIndex(rules);
+	while (idx < rules.length && rules[idx] && rules[idx].ip_is_private === true && !rules[idx].invert)
+		idx++;
+	return idx;
+}
+
+function getRoutingModeSummary(profile) {
+	var directTag = getDirectOutboundTag(profile);
+	var finalOutbound = profile?.route?.final || directTag;
+	var isFinalDirect = finalOutbound === directTag;
+	var rules = profile?.route?.rules || [];
+	var hasPrivateBypass = false;
+	var directRuleSets = [];
+	var directDomains = [];
+
+	rules.forEach(function(r) {
+		if (!isSimpleDirectBypassRule(r, directTag)) return;
+		if (r.ip_is_private === true) hasPrivateBypass = true;
+		if (Array.isArray(r.rule_set)) {
+			r.rule_set.forEach(function(tag) {
+				if (tag && directRuleSets.indexOf(tag) < 0) directRuleSets.push(tag);
+			});
+		}
+		if (isSimpleDirectDomainOnlyRule(r, directTag)) {
+			r.domain_suffix.forEach(function(d) {
+				if (d && directDomains.indexOf(d) < 0) directDomains.push(d);
+			});
+		}
+	});
+
+	var mode = isFinalDirect ? 'rules' : ((directRuleSets.length || directDomains.length) ? 'all_except' : 'all');
+	return {
+		mode: mode,
+		finalOutbound: finalOutbound,
+		directTag: directTag,
+		isFinalDirect: isFinalDirect,
+		hasPrivateBypass: hasPrivateBypass,
+		directRuleSets: directRuleSets,
+		directDomains: directDomains
+	};
+}
+
+function applyRoutingMode(profile, opts) {
+	var next = sgFmt.cloneJson(profile);
+	next.route = next.route || {};
+	next.route.rule_set = next.route.rule_set || [];
+	next.route.rules = next.route.rules || [];
+
+	var summary = getRoutingModeSummary(next);
+	var directTag = opts.directTag || summary.directTag;
+	var mode = opts.mode || 'rules';
+
+	if (mode === 'rules') {
+		next.route.final = directTag;
+		return next;
+	}
+
+	if (!opts.proxyOutbound)
+		throw new Error('Выберите целевой прокси-outbound');
+	next.route.final = opts.proxyOutbound;
+
+	if (opts.keepPrivateDirect !== false && !summary.hasPrivateBypass) {
+		next.route.rules.splice(findRouteInsertIndex(next.route.rules), 0, {
+			ip_is_private: true,
+			action: 'route',
+			outbound: directTag
+		});
+	}
+
+	// Clean previous simple direct rule_set and domain_suffix bypass rules before applying new exceptions
+	summary.directRuleSets.forEach(function(tag) {
+		next.route.rules = next.route.rules.filter(function(r) {
+			return !(isSimpleDirectBypassRule(r, directTag) && Array.isArray(r.rule_set) && r.rule_set.length === 1 && r.rule_set[0] === tag);
+		});
+		next.route.rules = detachRuleSetTagFromRules(next.route.rules, tag);
+	});
+	next.route.rules = next.route.rules.filter(function(r) {
+		return !isSimpleDirectDomainOnlyRule(r, directTag);
+	});
+
+	if (mode === 'all_except') {
+		var inbounds = detectDefaultInbounds(next);
+		var exceptSets = Array.isArray(opts.exceptRuleSets) ? opts.exceptRuleSets : [];
+		var exceptDomains = (Array.isArray(opts.exceptDomains) ? opts.exceptDomains : sgFmt.splitList(opts.exceptDomains))
+			.map(function(d) { return d.trim(); }).filter(Boolean);
+
+		exceptSets.forEach(function(entry) {
+			if (!entry || !entry.tag) return;
+			var tag = String(entry.tag).trim();
+			if (!tag) return;
+			var exists = next.route.rule_set.some(function(rs) { return rs && rs.tag === tag; });
+			if (!exists && entry.url) {
+				var rsObj = {
+					tag: tag,
+					type: entry.type || 'remote',
+					format: entry.format || 'binary',
+					url: entry.url,
+					update_interval: entry.update_interval || '1d'
+				};
+				if (next.http_clients?.length) rsObj.http_client = next.http_clients[0].tag;
+				next.route.rule_set.push(rsObj);
+			}
+			next.route.rules = detachRuleSetTagFromRules(next.route.rules, tag);
+			if (next.dns?.rules) next.dns.rules = detachRuleSetTagFromRules(next.dns.rules, tag);
+		});
+
+		if (exceptDomains.length) {
+			var domRule = { action: 'route', outbound: directTag, domain_suffix: exceptDomains };
+			if (inbounds.length) domRule.inbound = inbounds;
+			next.route.rules.splice(findBypassInsertIndex(next.route.rules), 0, domRule);
+		}
+
+		for (var i = exceptSets.length - 1; i >= 0; i--) {
+			var item = exceptSets[i];
+			if (!item || !item.tag) continue;
+			var rsRule = { action: 'route', outbound: directTag, rule_set: [String(item.tag).trim()] };
+			if (inbounds.length) rsRule.inbound = inbounds;
+			next.route.rules.splice(findBypassInsertIndex(next.route.rules), 0, rsRule);
+		}
 	}
 
 	return next;
@@ -415,5 +637,7 @@ return baseclass.extend({
 	deleteGroup: deleteGroup,
 	findRuleSetUsages: findRuleSetUsages,
 	configureGeobase: configureGeobase,
-	removeGeobase: removeGeobase
+	removeGeobase: removeGeobase,
+	getRoutingModeSummary: getRoutingModeSummary,
+	applyRoutingMode: applyRoutingMode
 });

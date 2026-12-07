@@ -14,8 +14,24 @@ function el(tag, attrs, children) {
 }
 
 function summarizeRule(rule) {
+	if (rule && rule.type === 'logical' && Array.isArray(rule.rules)) {
+		var lBadges = ['LOGICAL ' + String(rule.mode || 'and').toUpperCase()];
+		rule.rules.forEach(function(sub) {
+			if (!sub) return;
+			if (sub.ip_is_private)
+				lBadges.push(sub.invert ? 'Не приватные IP' : 'Приватные IP');
+			if (sub.rule_set?.length)
+				lBadges.push((sub.invert ? 'КРОМЕ наборов: ' : 'Наборы: ') + sub.rule_set.join(', '));
+			if (sub.source_ip_cidr?.length)
+				lBadges.push('Источник: ' + sub.source_ip_cidr.join(', '));
+			if (sub.domain_suffix?.length)
+				lBadges.push((sub.invert ? 'КРОМЕ суффиксов: ' : 'Суффиксы: ') + sub.domain_suffix.join(', '));
+		});
+		return lBadges;
+	}
 	var badges = [];
 	if (rule.source_ip_cidr?.length) badges.push('Источник: ' + rule.source_ip_cidr.join(', '));
+	if (rule.ip_is_private) badges.push(rule.invert ? 'Не приватные IP' : 'Приватные IP');
 	if (rule.domain?.length) badges.push('Домены: ' + rule.domain.slice(0, 3).join(', ') + (rule.domain.length > 3 ? ' +' + (rule.domain.length - 3) : ''));
 	if (rule.domain_suffix?.length) badges.push('Суффиксы: ' + rule.domain_suffix.slice(0, 3).join(', ') + (rule.domain_suffix.length > 3 ? ' +' + (rule.domain_suffix.length - 3) : ''));
 	if (rule.domain_keyword?.length) badges.push('Ключ. слова: ' + rule.domain_keyword.join(', '));
@@ -295,6 +311,7 @@ return baseclass.extend({
 				return JSON.stringify(entry.rule).toLowerCase().indexOf(q) >= 0;
 			});
 
+			var finalTag = profile.route?.final || 'direct';
 			var toolbar = el('div', { class: 'sg-toolbar' }, [
 				el('input', {
 					type: 'search', class: 'sg-input sg-grow', placeholder: 'Фильтр по домену, IP, набору правил или outbound...',
@@ -302,6 +319,7 @@ return baseclass.extend({
 					value: searchQuery,
 					input: function(ev) { searchQuery = ev.target.value; renderBody(); }
 				}),
+				el('span', { class: 'sg-pill sg-pill-info' }, ['По умолчанию (final): ' + sgFmt.displayName(finalTag)]),
 				el('button', {
 					type: 'button', class: 'sg-btn sg-btn-primary',
 					click: function() { openDomainRule(-1, null); }
