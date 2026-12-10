@@ -553,16 +553,18 @@ function applyRoutingMode(profile, opts) {
 		});
 	}
 
-	// Clean previous simple direct rule_set and domain_suffix bypass rules before applying new exceptions
-	summary.directRuleSets.forEach(function(tag) {
-		next.route.rules = next.route.rules.filter(function(r) {
-			return !(isSimpleDirectBypassRule(r, directTag) && Array.isArray(r.rule_set) && r.rule_set.length === 1 && r.rule_set[0] === tag);
+	// Clean previous simple direct rule_set and domain_suffix bypass rules unless preserveBypass is requested
+	if (opts.preserveBypass !== true) {
+		summary.directRuleSets.forEach(function(tag) {
+			next.route.rules = next.route.rules.filter(function(r) {
+				return !(isSimpleDirectBypassRule(r, directTag) && Array.isArray(r.rule_set) && r.rule_set.length === 1 && r.rule_set[0] === tag);
+			});
+			next.route.rules = detachRuleSetTagFromRules(next.route.rules, tag);
 		});
-		next.route.rules = detachRuleSetTagFromRules(next.route.rules, tag);
-	});
-	next.route.rules = next.route.rules.filter(function(r) {
-		return !isSimpleDirectDomainOnlyRule(r, directTag);
-	});
+		next.route.rules = next.route.rules.filter(function(r) {
+			return !isSimpleDirectDomainOnlyRule(r, directTag);
+		});
+	}
 
 	if (mode === 'all_except') {
 		var inbounds = detectDefaultInbounds(next);

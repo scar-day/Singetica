@@ -78,8 +78,117 @@ function token() {
 	return trim(readfile(tokenFile) ?? '');
 }
 
+function parseRoutePrefix(dest) {
+	if (type(dest) != 'string' || !length(dest) || dest == 'default' || dest == '0.0.0.0/0' || dest == '::/0')
+		return null;
+	if (index(dest, ':') < 0) {
+		if (!match(dest, /^([0-9]{1,3}\.){3}[0-9]{1,3}(\/([0-9]|[12][0-9]|3[0-2]))?$/))
+			return null;
+		const slash = index(dest, '/');
+		const addr = slash >= 0 ? substr(dest, 0, slash) : dest;
+		const pfx = slash >= 0 ? int(substr(dest, slash + 1)) : 32;
+		if (pfx < 1 || pfx > 32)
+			return null;
+		for (let octet in split(addr, '.')) {
+			if (int(octet) > 255)
+				return null;
+		}
+		const cidr = addr + '/' + pfx;
+		if (match(cidr, /^(0\.|127\.|169\.254\.|198\.1[89]\.|22[4-9]\.|23[0-9]\.|24[0-9]\.|25[0-5]\.)/))
+			return null;
+		return cidr;
+	}
+	const v = lc(dest);
+	if (!match(v, /^[0-9a-f:]+(\/([0-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?$/))
+		return null;
+	const slash = index(v, '/');
+	const addr = slash >= 0 ? substr(v, 0, slash) : v;
+	const pfx = slash >= 0 ? int(substr(v, slash + 1)) : 128;
+	if (pfx < 1 || pfx > 128 || index(addr, ':::') >= 0)
+		return null;
+	const cidr = addr + '/' + pfx;
+	if (match(cidr, /^(::1\/|fe[89ab][0-9a-f]:|ff[0-9a-f]{2}:|fc00:)/))
+		return null;
+	return cidr;
+}
+
+function localRouteExcludes(inbound) {
+	const tunDev = type(inbound.interface_name) == 'string' ? inbound.interface_name : '';
+	const includeIfaces = type(inbound.include_interface) == 'array'
+		? inbound.include_interface
+		: (type(inbound.include_interface) == 'string' && length(inbound.include_interface) ? [inbound.include_interface] : []);
+	const pipe = popen('ip -4 route show 2>/dev/null; ip -6 route show 2>/dev/null');
+	if (!pipe)
+		return [];
+	const output = pipe.read('all') ?? '';
+	pipe.close();
+	const list = [];
+	const seen = {};
+	for (let rawLine in split(output, '\n')) {
+		const line = trim(rawLine);
+		if (!length(line))
+			continue;
+		const tokens = split(line, /[[:space:]]+/);
+		const cidr = parseRoutePrefix(tokens[0]);
+		if (!cidr)
+			continue;
+		let dev = '';
+		let proto = '';
+		let hasVia = false;
+		for (let i = 1; i < length(tokens); i++) {
+			if (tokens[i] == 'via' && i + 1 < length(tokens)) {
+				hasVia = true;
+				i++;
+			}
+			else if (tokens[i] == 'dev' && i + 1 < length(tokens)) {
+				dev = tokens[i + 1];
+				i++;
+			}
+			else if (tokens[i] == 'proto' && i + 1 < length(tokens)) {
+				proto = tokens[i + 1];
+				i++;
+			}
+		}
+		if (dev == 'lo' || (length(tunDev) && dev == tunDev))
+			continue;
+		const isDirectLan = dev && (length(includeIfaces) ? index(includeIfaces, dev) >= 0 : dev == 'br-lan');
+		if (!hasVia && (proto == 'kernel' || !dev || isDirectLan))
+			continue;
+		if (!seen[cidr]) {
+			seen[cidr] = true;
+			push(list, cidr);
+		}
+	}
+	return sort(list);
+}
+
 function effectiveProfile(profile, key) {
 	const result = json(sprintf('%J', profile));
+	for (let inbound in (result.inbounds ?? [])) {
+		if (!object(inbound) || inbound.type != 'tun' || (!inbound.auto_route && !inbound.auto_redirect))
+			continue;
+		const discovered = localRouteExcludes(inbound);
+		if (!length(discovered))
+			continue;
+		const existing = type(inbound.route_exclude_address) == 'array'
+			? inbound.route_exclude_address
+			: (type(inbound.route_exclude_address) == 'string' && length(inbound.route_exclude_address) ? [inbound.route_exclude_address] : []);
+		const merged = [];
+		const seen = {};
+		for (let item in existing) {
+			if (type(item) == 'string' && length(item) && !seen[item]) {
+				seen[item] = true;
+				push(merged, item);
+			}
+		}
+		for (let item in discovered) {
+			if (!seen[item]) {
+				seen[item] = true;
+				push(merged, item);
+			}
+		}
+		inbound.route_exclude_address = merged;
+	}
 	result.experimental ??= {};
 	const settings = result.experimental.clash_api ?? {};
 	result.experimental.clash_api = {

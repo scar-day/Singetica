@@ -5,6 +5,7 @@
 'require singetica.core.dom as sgDom';
 'require singetica.core.icons as sgIcons';
 'require singetica.core.format as sgFmt';
+'require singetica.core.profile as sgProfile';
 'require singetica.views.overview as overviewMod';
 'require singetica.views.metrics as metricsMod';
 'require singetica.views.proxies as proxiesMod';
@@ -72,7 +73,8 @@ return view.extend({
 				hostsCtrl.openAddRuleModal(prefill);
 			},
 			refreshHosts: function() { return hostsCtrl.refreshHosts(); },
-			getCachedHosts: function() { return hostsCtrl.getCachedHosts(); }
+			getCachedHosts: function() { return hostsCtrl.getCachedHosts(); },
+			toggleGlobalMode: function() { return toggleGlobalMode(); }
 		};
 
 		var overviewCtrl = overviewMod.create(ctx);
@@ -121,6 +123,56 @@ return view.extend({
 			}
 		}
 
+		async function toggleGlobalMode() {
+			if (serviceBusy) return;
+			serviceBusy = true;
+			renderHeader();
+			try {
+				var prof = await ensureProfile();
+				var summary = sgProfile.getRoutingModeSummary(prof);
+				var cats = sgProfile.getOutboundCategories(prof);
+				var next;
+				var msg;
+				if (summary.isFinalDirect) {
+					var target = cats.groups[0]?.tag || cats.nodes[0]?.tag;
+					if (!target)
+						throw new Error('Сначала добавьте прокси-узел или группу выбора');
+					next = sgProfile.applyRoutingMode(prof, {
+						mode: 'all',
+						proxyOutbound: target,
+						directTag: summary.directTag,
+						keepPrivateDirect: true,
+						preserveBypass: true
+					});
+					msg = 'Глобальный режим: Всё через прокси → ' + sgFmt.displayName(target);
+				}
+				else {
+					next = sgProfile.applyRoutingMode(prof, {
+						mode: 'rules',
+						directTag: summary.directTag
+					});
+					msg = 'Глобальный режим: По спискам (Direct)';
+				}
+				await sgRpc.saveConfig(next);
+				await ensureProfile(true);
+				if (status.running) {
+					sgRpc.checked(await sgRpc.calls.service('restart'));
+					await new Promise(function(resolve) { setTimeout(resolve, 600); });
+				}
+				await refresh(true);
+				if (currentTab === 'geobases') geoCtrl.refresh();
+				else if (currentTab === 'hosts') hostsCtrl.activate();
+				sgDom.notice(msg);
+			}
+			catch (err) {
+				sgDom.notice(err.message, 'error');
+			}
+			finally {
+				serviceBusy = false;
+				renderHeader();
+			}
+		}
+
 		function renderHeader() {
 			if (status.running) {
 				statusBadge.className = 'sg-pill sg-pill-ok';
@@ -142,7 +194,16 @@ return view.extend({
 			if (status.pending) subs.push(el('span', { class: 'sg-pill sg-pill-warn' }, ['Есть неприменённый профиль']));
 			metaBadges.replaceChildren.apply(metaBadges, subs.length ? subs : [el('span', {}, ['OpenWrt Router Dashboard'])]);
 
-			var btns = [];
+			var isGlobal = !!(status.route_final && status.route_direct && status.route_final !== status.route_direct);
+			var btns = [
+				el('button', {
+					type: 'button',
+					class: 'sg-btn ' + (isGlobal ? 'sg-btn-warn' : ''),
+					disabled: serviceBusy,
+					title: isGlobal ? 'Переключить на маршрутизацию по спискам (Direct)' : 'Направить весь трафик через прокси',
+					click: function() { toggleGlobalMode(); }
+				}, [sgIcons.svgIcon('geo', 14), isGlobal ? ('Глобально: ВСЁ (' + sgFmt.displayName(status.route_final) + ')') : 'Глобально: По спискам'])
+			];
 			if (status.running) {
 				btns.push(el('button', {
 					type: 'button',

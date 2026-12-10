@@ -51,8 +51,19 @@ return baseclass.extend({
 				]),
 				el('div', { class: 'sg-card' }, [
 					el('div', { class: 'sg-kpi-label' }, ['Маршрутизация']),
-					el('div', { class: 'sg-kpi-val' }, [status.mode ? status.mode.toUpperCase() : '—']),
-					el('div', { class: 'sg-kpi-sub sg-num' }, ['Групп: ' + groups.length + ' · Прокси-узлов: ' + totalNodes])
+					el('div', { class: 'sg-kpi-val' }, [
+						(status.route_final && status.route_direct && status.route_final !== status.route_direct)
+							? 'ВСЁ ЧЕРЕЗ ПРОКСИ'
+							: (status.mode ? status.mode.toUpperCase() : '—')
+					]),
+					el('div', { class: 'sg-kpi-sub sg-num', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+						el('span', {}, ['Групп: ' + groups.length + ' · Прокси-узлов: ' + totalNodes]),
+						el('button', {
+							type: 'button',
+							class: 'sg-btn sg-btn-sm ' + ((status.route_final && status.route_direct && status.route_final !== status.route_direct) ? 'sg-btn-warn' : ''),
+							click: function() { ctx.toggleGlobalMode(); }
+						}, [(status.route_final && status.route_direct && status.route_final !== status.route_direct) ? 'Переключить: По спискам' : 'Включить: Всё через прокси'])
+					])
 				])
 			]);
 

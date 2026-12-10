@@ -58,13 +58,18 @@ function processInfo() {
 function snapshot(includeGroups, includeMetrics) {
 	const saved = state();
 	const proc = processInfo();
+	const outbounds = saved.profile?.outbounds ?? [];
+	const directOut = filter(outbounds, o => o?.type == 'direct')[0]?.tag ?? 'direct';
+	const finalOut = saved.profile?.route?.final ?? directOut;
 	const result = {
 		running: !!proc.pid,
 		pid: proc.pid,
 		rss_kib: proc.rss_kib,
 		uptime_sec: proc.uptime_sec,
 		binary: access(corePath(), 'x'),
-		pending: !!proc.pid && readfile(runConfig) != sprintf('%J', effectiveProfile(saved.profile, token()))
+		pending: !!proc.pid && readfile(runConfig) != sprintf('%J', effectiveProfile(saved.profile, token())),
+		route_final: finalOut,
+		route_direct: directOut
 	};
 	if (!proc.pid) {
 		const services = bus?.call('service', 'list', { name: 'singetica' });
