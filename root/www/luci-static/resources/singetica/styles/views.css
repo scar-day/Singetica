@@ -352,10 +352,10 @@
 	gap: var(--sg-sp-xs);
 }
 
-.sg-root .sg-proxy-search {
+.sg-root input.sg-proxy-search {
 	margin-left: auto;
-	flex: 1 1 180px;
-	max-width: 280px;
+	flex: 1 1 200px;
+	max-width: 320px;
 }
 
 .sg-proxy-view-group {
@@ -374,7 +374,7 @@
 /* Node tiles: single containment layer (no border inside card) */
 .sg-nodes-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 	gap: var(--sg-sp-sm);
 }
 

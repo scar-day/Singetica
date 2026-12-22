@@ -1,6 +1,24 @@
-/* Seamless canvas blend inside OpenWrt LuCI bootstrap layout */
+/* Seamless full-width canvas inside OpenWrt LuCI bootstrap layout */
 body:has(> #maincontent.container .sg-root) {
 	background-color: var(--sg-bg);
+}
+
+body:has(> #maincontent.container .sg-root) > #maincontent.container {
+	max-width: none;
+	width: 100%;
+}
+
+@media (min-width: 961px) {
+	body:has(> #maincontent.container .sg-root) > #maincontent.container {
+		padding-inline: 11px;
+	}
+	body:has(> #maincontent.container .sg-root) > header {
+		padding-left: 31px;
+		padding-right: 16px;
+	}
+	body:has(> #maincontent.container .sg-root) > footer {
+		padding-inline: 11px;
+	}
 }
 
 /* Two-zone console shell: persistent left rail + workspace column */
@@ -16,8 +34,6 @@ body:has(> #maincontent.container .sg-root) {
 .sg-shell {
 	display: grid;
 	grid-template-columns: var(--sg-rail-w) minmax(0, 1fr);
-	max-width: var(--sg-container-max);
-	margin-inline: auto;
 }
 
 /* Left navigation rail */

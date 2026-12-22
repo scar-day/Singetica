@@ -85,7 +85,7 @@
 	.sg-root .sg-btn-quiet-mobile {
 		display: inline-flex;
 	}
-	.sg-root .sg-proxy-search {
+	.sg-root input.sg-proxy-search {
 		margin-left: 0;
 		max-width: none;
 		flex: 1 1 100%;

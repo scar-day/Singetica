@@ -15,7 +15,7 @@
 'require singetica.views.diagnostics as diagnosticsMod';
 'require singetica.views.subscriptions as subscriptionsMod';
 
-var CSS_VER = '0.4.1';
+var CSS_VER = '0.4.2';
 var CSS_FILES = ['theme.css', 'base.css', 'components.css', 'views.css', 'responsive.css'];
 
 function el(tag, attrs, children) {
