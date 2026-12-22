@@ -423,6 +423,30 @@
 	gap: var(--sg-sp-xs);
 }
 
+.sg-split-btn {
+	display: inline-flex;
+	align-items: stretch;
+	flex: none;
+}
+
+.sg-root .sg-split-main {
+	border-radius: var(--sg-r-pill) 0 0 var(--sg-r-pill);
+	padding-right: var(--sg-sp-sm);
+}
+
+.sg-root .sg-split-icon {
+	border-radius: 0 var(--sg-r-pill) var(--sg-r-pill) 0;
+	border-left: 0;
+	width: 36px;
+	padding: 0;
+}
+
+.sg-root .sg-split-main:focus-visible,
+.sg-root .sg-split-icon:focus-visible {
+	position: relative;
+	z-index: 2;
+}
+
 .sg-root input.sg-proxy-search {
 	margin-left: auto;
 	flex: 1 1 200px;

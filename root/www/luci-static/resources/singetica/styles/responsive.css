@@ -154,7 +154,13 @@
 	.sg-proxy-actions {
 		width: 100%;
 	}
-	.sg-root .sg-proxy-actions .sg-btn {
+	.sg-root .sg-proxy-actions > .sg-btn {
+		flex: 1 1 auto;
+	}
+	.sg-proxy-actions .sg-split-btn {
+		flex: 1 1 200px;
+	}
+	.sg-root .sg-split-btn .sg-split-main {
 		flex: 1 1 auto;
 	}
 	.sg-proxy-bar-filters > .sg-select,

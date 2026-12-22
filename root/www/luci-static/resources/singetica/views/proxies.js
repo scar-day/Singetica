@@ -23,6 +23,7 @@ return baseclass.extend({
 		var delayRun = null;
 		var selectBusy = false;
 		var subModalBusy = false;
+		var subRefreshBusy = false;
 		var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
 		var wrap = el('div');
 
@@ -33,6 +34,47 @@ return baseclass.extend({
 					o.outbounds.some(function(tag) { return typeof tag === 'string' && tag.indexOf('sub:') === 0; });
 			});
 			return found ? found.tag : 'sub-selection';
+		}
+
+		async function refreshSubscriptionQuick(activeGroupName) {
+			if (subRefreshBusy || subModalBusy) return;
+			subRefreshBusy = true;
+			render();
+			try {
+				var res = sgRpc.checked(await sgRpc.calls.profile());
+				var savedUrl = String(res.subscription || '').trim();
+				if (!savedUrl) {
+					subRefreshBusy = false;
+					render();
+					await openUpdateSubscriptionModal(activeGroupName);
+					return;
+				}
+				var prof = JSON.parse(res.config || '{}');
+				var targetGroup = detectSubGroup(prof);
+				var out = sgRpc.checked(await sgRpc.calls.subscribe(savedUrl, targetGroup));
+				await ctx.reloadProfile();
+				var restarted = false;
+				if (ctx.getStatus().running) {
+					sgRpc.checked(await sgRpc.calls.service('restart'));
+					await new Promise(function(resolve) { setTimeout(resolve, 600); });
+					restarted = true;
+				}
+				await ctx.refreshStatus();
+				selectedGroupName = out.group || targetGroup;
+				sgDom.notice(
+					'Подписка обновлена: серверов ' + out.imported +
+					(out.skipped ? (' (пропущено ' + out.skipped + ')') : '') +
+					' в группе «' + (out.group || targetGroup) + '».' +
+					(restarted ? ' Ядро перезапущено.' : ' Нажмите «Применить» вверху для запуска.')
+				);
+			}
+			catch (err) {
+				sgDom.notice(err.message, 'error');
+			}
+			finally {
+				subRefreshBusy = false;
+				render();
+			}
 		}
 
 		async function openUpdateSubscriptionModal(activeGroupName) {
@@ -228,11 +270,21 @@ return baseclass.extend({
 				click: function() { measureNodes(activeGroup.name, activeGroup.all); }
 			}, [sgIcons.svgIcon('ping', 14), delayRun ? ('Замер ' + delayRun.done + '/' + delayRun.total) : 'Пинг группы']);
 
-			var updateSubBtn = el('button', {
-				type: 'button', class: 'sg-btn',
-				disabled: subModalBusy,
-				click: function() { openUpdateSubscriptionModal(activeGroup.name); }
-			}, [sgIcons.svgIcon('sync', 14), 'Обновить ссылку']);
+			var updateSubBtn = el('div', { class: 'sg-split-btn', role: 'group', 'aria-label': 'Обновление подписки' }, [
+				el('button', {
+					type: 'button', class: 'sg-btn sg-split-main',
+					disabled: subRefreshBusy || subModalBusy,
+					title: 'Обновить серверы по сохранённой ссылке подписки',
+					click: function() { refreshSubscriptionQuick(activeGroup.name); }
+				}, [sgIcons.svgIcon('sync', 14), subRefreshBusy ? 'Обновление…' : 'Обновить подписку']),
+				el('button', {
+					type: 'button', class: 'sg-btn sg-split-icon',
+					disabled: subRefreshBusy || subModalBusy,
+					title: 'Изменить ссылку и группу подписки',
+					'aria-label': 'Изменить ссылку и группу подписки',
+					click: function() { openUpdateSubscriptionModal(activeGroup.name); }
+				}, [sgIcons.svgIcon('edit', 14)])
+			]);
 
 			var cancelBtn = delayRun ? el('button', {
 				type: 'button', class: 'sg-btn sg-btn-danger',
