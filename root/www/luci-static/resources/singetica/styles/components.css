@@ -46,8 +46,8 @@ body:has(> #maincontent.container .sg-root) > #maincontent.container {
 .sg-rail {
 	display: flex;
 	flex-direction: column;
-	gap: var(--sg-sp-md);
-	padding: var(--sg-sp-md) var(--sg-sp-sm);
+	gap: var(--sg-sp-sm);
+	padding: var(--sg-sp-sm);
 	background: var(--sg-rail-bg);
 	border-right: 1px solid var(--sg-border);
 	min-width: 0;
@@ -109,7 +109,7 @@ body:has(> #maincontent.container .sg-root) > #maincontent.container {
 	align-items: center;
 	gap: var(--sg-sp-xs);
 	width: 100%;
-	padding: var(--sg-sp-xs) var(--sg-sp-sm);
+	padding: 6px var(--sg-sp-sm);
 	border-radius: var(--sg-r-sm);
 	border: 1px solid transparent;
 	background: transparent;
@@ -165,8 +165,8 @@ body:has(> #maincontent.container .sg-root) > #maincontent.container {
 	margin-top: auto;
 	display: flex;
 	flex-direction: column;
-	gap: var(--sg-sp-sm);
-	padding-top: var(--sg-sp-md);
+	gap: var(--sg-sp-xs);
+	padding-top: var(--sg-sp-sm);
 	border-top: 1px solid var(--sg-border);
 }
 

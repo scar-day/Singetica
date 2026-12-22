@@ -562,8 +562,13 @@
 .sg-lat-bad,
 .sg-lat-fail { color: var(--sg-danger); border-color: var(--sg-danger-line); background: var(--sg-danger-soft); }
 
-/* Hosts & Geobases grids (borderless wells, single surface layer) */
-.sg-host-grid,
+/* Hosts grid (auto-fit fills full row cleanly) & Geobases catalog (auto-fill keeps filtered single cards crisp) */
+.sg-host-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	gap: var(--sg-sp-sm);
+}
+
 .sg-geo-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
