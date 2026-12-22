@@ -57,13 +57,7 @@ function renderAreaChart(opts) {
 	var samples = (opts.samples && opts.samples.length) ? opts.samples.slice() : [{ ts: Date.now() }];
 	if (samples.length === 1) samples.push(samples[0]);
 
-	var w = opts.width || 680;
-	var h = opts.height || 170;
-	var padR = 10;
-	var padT = 10;
-	var padB = 12;
-	var plotH = h - padT - padB;
-	var botY = padT + plotH;
+	var h = opts.height || 160;
 	var series = opts.series || [];
 	var formatY = opts.formatY || function(v) { return String(Math.round(v)); };
 
@@ -77,96 +71,80 @@ function renderAreaChart(opts) {
 	maxVal *= 1.12;
 
 	var ticks = 3;
-	var tickLabels = [];
+	var yAxis = el('div', { class: 'sg-chart-y' });
+	var plot = el('div', { class: 'sg-chart-plot' });
 	var maxLabelLen = 0;
 	for (var g = 0; g <= ticks; g++) {
-		var lbl = formatY(maxVal * (g / ticks));
-		tickLabels.push(lbl);
-		if (lbl.length > maxLabelLen) maxLabelLen = lbl.length;
-	}
-	var padL = Math.max(76, Math.ceil(maxLabelLen * 7.2) + 16);
-	var plotW = w - padL - padR;
-
-	var defs = '';
-	var grid = '';
-	for (var g = 0; g <= ticks; g++) {
 		var ratio = g / ticks;
-		var gy = (padT + plotH * (1 - ratio)).toFixed(1);
-		grid += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (w - padR) + '" y2="' + gy +
-			'" stroke="' + (g === 0 ? 'var(--sg-chart-base)' : 'var(--sg-chart-grid)') + '" stroke-width="1"/>';
-		grid += '<text x="' + (padL - 10) + '" y="' + (Number(gy) + 3.5).toFixed(1) +
-			'" text-anchor="end" class="sg-chart-axis">' + tickLabels[g] + '</text>';
+		var topPct = ((1 - ratio) * 100).toFixed(2) + '%';
+		var lbl = formatY(maxVal * ratio);
+		if (lbl.length > maxLabelLen) maxLabelLen = lbl.length;
+		yAxis.appendChild(el('span', { class: 'sg-chart-y-lbl', style: 'top:' + topPct + ';' }, [lbl]));
+		plot.appendChild(el('span', { class: 'sg-chart-gridline' + (g === 0 ? ' is-base' : ''), style: 'top:' + topPct + ';' }));
 	}
+	yAxis.style.minWidth = Math.max(64, Math.ceil(maxLabelLen * 6.8) + 6) + 'px';
 
-	var areas = '';
+	var vw = 1000;
+	var vh = 100;
 	var strokes = '';
-	var dots = '';
-	var allCoords = [];
+	var allPcts = [];
+	var lastDots = [];
 
 	series.forEach(function(sr, si) {
-		var gid = 'sgG-' + (opts.id || 'c') + '-' + si;
-		if (si === 0) {
-			defs += '<linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
-				'<stop offset="0%" style="stop-color:' + sr.color + ';stop-opacity:0.20"/>' +
-				'<stop offset="100%" style="stop-color:' + sr.color + ';stop-opacity:0"/>' +
-				'</linearGradient>';
-		}
-
 		var pts = samples.map(function(s, idx) {
-			var x = padL + (idx / Math.max(1, samples.length - 1)) * plotW;
+			var pctX = (idx / Math.max(1, samples.length - 1)) * 100;
 			var v = Math.max(0, Number(s[sr.key]) || 0);
-			var y = botY - (v / maxVal) * plotH;
-			return [x, y];
+			var pctY = 100 - (v / maxVal) * 100;
+			return [pctX, pctY];
 		});
-		allCoords.push(pts);
+		allPcts.push(pts);
 
-		var lp = monotonicPath(pts, padT, botY);
-		if (si === 0) {
-			var ap = lp + ' L' + pts[pts.length - 1][0].toFixed(1) + ',' + botY.toFixed(1) +
-				' L' + pts[0][0].toFixed(1) + ',' + botY.toFixed(1) + ' Z';
-			areas += '<path d="' + ap + '" fill="url(#' + gid + ')"/>';
-		}
-		strokes += '<path d="' + lp + '" fill="none" stroke="' + sr.color + '" stroke-width="' + (si === 0 ? '2' : '1.6') + '" stroke-linecap="round"/>';
+		var d = pts.map(function(p, idx) {
+			return (idx === 0 ? 'M' : 'L') + (p[0] * vw / 100).toFixed(2) + ',' + (p[1] * vh / 100).toFixed(2);
+		}).join(' ');
+
+		strokes += '<path d="' + d + '" fill="none" stroke="' + sr.color + '" stroke-width="' + (si === 0 ? '1.8' : '1.4') + '" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
 
 		var last = pts[pts.length - 1];
-		dots += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.2" fill="' + sr.color + '" stroke="var(--sg-surface)" stroke-width="1.5"/>';
+		lastDots.push(el('span', {
+			class: 'sg-chart-dot',
+			style: 'left:' + last[0].toFixed(2) + '%;top:' + last[1].toFixed(2) + '%;background:' + sr.color + ';'
+		}));
 	});
 
-	var box = el('div', { class: 'sg-chart-box' });
 	var svgWrap = document.createElement('div');
-	svgWrap.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + (opts.label || 'График') + '">' +
-		'<defs>' + defs + '</defs>' +
-		grid + areas + strokes + dots +
-		'<line class="sg-hover-line" x1="0" y1="' + padT + '" x2="0" y2="' + botY + '" stroke="var(--sg-border-strong)" stroke-width="1" style="display:none"/>' +
-		series.map(function(sr, si) {
-			return '<circle class="sg-hover-dot-' + si + '" cx="0" cy="0" r="3.8" fill="' + sr.color + '" stroke="var(--sg-surface)" stroke-width="1.5" style="display:none"/>';
-		}).join('') +
+	svgWrap.innerHTML = '<svg viewBox="0 0 ' + vw + ' ' + vh + '" preserveAspectRatio="none" role="img" aria-label="' + (opts.label || 'График') + '">' +
+		strokes +
 		'</svg>';
-	var svg = svgWrap.firstChild;
-	var tip = el('div', { class: 'sg-chart-tooltip', hidden: true });
-	var hoverLine = svg.querySelector('.sg-hover-line');
+	plot.appendChild(svgWrap.firstChild);
+	lastDots.forEach(function(dot) { plot.appendChild(dot); });
 
-	svg.addEventListener('mousemove', function(ev) {
-		var rect = svg.getBoundingClientRect();
+	var hoverLine = el('span', { class: 'sg-hover-line', hidden: true });
+	var hoverDots = series.map(function(sr) {
+		return el('span', { class: 'sg-hover-dot', style: 'background:' + sr.color + ';', hidden: true });
+	});
+	plot.appendChild(hoverLine);
+	hoverDots.forEach(function(dot) { plot.appendChild(dot); });
+
+	var tip = el('div', { class: 'sg-chart-tooltip', hidden: true });
+
+	plot.addEventListener('mousemove', function(ev) {
+		var rect = plot.getBoundingClientRect();
 		if (!rect.width) return;
-		var relX = ((ev.clientX - rect.left) / rect.width) * w;
-		var ratio = Math.max(0, Math.min(1, (relX - padL) / plotW));
+		var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
 		var idx = Math.round(ratio * (samples.length - 1));
 		var s = samples[idx];
-		var xPos = allCoords[0][idx][0].toFixed(1);
-		hoverLine.setAttribute('x1', xPos);
-		hoverLine.setAttribute('x2', xPos);
-		hoverLine.style.display = '';
+		var xPct = allPcts[0][idx][0].toFixed(2) + '%';
+		hoverLine.style.left = xPct;
+		hoverLine.hidden = false;
 
 		var tipParts = [];
 		if (s.ts) tipParts.push(el('span', { class: 'sg-muted sg-mono' }, [fmtTime(s.ts)]));
 		series.forEach(function(sr, si) {
-			var c = svg.querySelector('.sg-hover-dot-' + si);
-			if (c) {
-				c.setAttribute('cx', xPos);
-				c.setAttribute('cy', allCoords[si][idx][1].toFixed(1));
-				c.style.display = '';
-			}
+			var dot = hoverDots[si];
+			dot.style.left = xPct;
+			dot.style.top = allPcts[si][idx][1].toFixed(2) + '%';
+			dot.hidden = false;
 			tipParts.push(el('span', { class: 'sg-num sg-legend-item' }, [
 				el('span', { class: 'sg-legend-dot', style: 'background:' + sr.color + ';' }),
 				sr.label + ': ',
@@ -177,25 +155,20 @@ function renderAreaChart(opts) {
 		tip.hidden = false;
 	});
 
-	svg.addEventListener('mouseleave', function() {
-		hoverLine.style.display = 'none';
-		series.forEach(function(_, si) {
-			var c = svg.querySelector('.sg-hover-dot-' + si);
-			if (c) c.style.display = 'none';
-		});
+	plot.addEventListener('mouseleave', function() {
+		hoverLine.hidden = true;
+		hoverDots.forEach(function(dot) { dot.hidden = true; });
 		tip.hidden = true;
 	});
 
+	var stage = el('div', { class: 'sg-chart-stage', style: 'height:' + h + 'px;' }, [yAxis, plot]);
 	var foot = el('div', { class: 'sg-chart-foot' }, [
 		el('span', {}, [fmtTime(samples[0].ts)]),
 		el('span', {}, [samples.length + ' точек']),
 		el('span', {}, [fmtTime(samples[samples.length - 1].ts)])
 	]);
 
-	box.appendChild(svg);
-	box.appendChild(tip);
-	box.appendChild(foot);
-	return box;
+	return el('div', { class: 'sg-chart-box' }, [stage, tip, foot]);
 }
 
 /* Stacked horizontal bar replaces donut chart (data-viz.md: parts of a whole) */

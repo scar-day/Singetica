@@ -15,6 +15,12 @@ body:has(> #maincontent.container .sg-root) > #maincontent.container {
 	body:has(> #maincontent.container .sg-root) > header {
 		padding-left: 31px;
 		padding-right: 16px;
+		background: #222;
+		box-shadow: none;
+		border-bottom: 1px solid var(--sg-border);
+	}
+	html[data-darkmode="true"] body:has(> #maincontent.container .sg-root) > header {
+		background: var(--sg-rail-bg);
 	}
 	body:has(> #maincontent.container .sg-root) > footer {
 		padding-inline: 11px;
