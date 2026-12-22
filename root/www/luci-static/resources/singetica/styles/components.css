@@ -308,6 +308,10 @@ body:has(> #maincontent.container .sg-root) .sg-shell {
 	border-bottom: 1px solid var(--sg-border);
 }
 
+body:has(> #maincontent.container .sg-root) .sg-topbar {
+	position: static;
+}
+
 .sg-topbar-left {
 	display: flex;
 	align-items: center;
@@ -853,8 +857,12 @@ body:has(> #maincontent.container .sg-root) .sg-shell {
 .sg-row-actions {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--sg-sp-2xs);
+	gap: var(--sg-sp-xs);
 	flex-wrap: nowrap;
+}
+
+.sg-row-actions .sg-btn-icon::before {
+	inset: -3px;
 }
 
 /* Subtle stateful motion (opacity + transform only, visible at rest) */

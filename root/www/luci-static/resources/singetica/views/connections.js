@@ -156,7 +156,7 @@ return baseclass.extend({
 							el('span', { class: 'sg-mono' }, [srcIp]),
 							srcName ? el('div', { class: 'sg-muted', style: 'font-size:11px;' }, [srcName]) : null
 						].filter(Boolean)),
-						el('td', { title: destTitle }, [
+						el('td', { title: destTitle, style: 'max-width:280px;overflow-wrap:anywhere;' }, [
 							el('span', { class: 'sg-mono' }, [destHost || destIp || '—']),
 							destHost && destIp ? el('div', { class: 'sg-muted sg-mono', style: 'font-size:11px;' }, [destIp]) : null
 						].filter(Boolean)),
@@ -164,8 +164,8 @@ return baseclass.extend({
 							el('span', { class: 'sg-tag' }, [(md.network || '').toUpperCase()]),
 							md.type ? el('div', { class: 'sg-muted', style: 'font-size:11px;margin-top:2px;' }, [md.type]) : null
 						].filter(Boolean)),
-						el('td', {}, [el('span', { class: 'sg-pill sg-pill-info' }, [chains || '—'])]),
-						el('td', { style: 'max-width:220px;overflow-wrap:anywhere;' }, [
+						el('td', {}, [el('span', { class: 'sg-pill sg-pill-info', title: chains || '—', style: 'display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;' }, [chains || '—'])]),
+						el('td', { style: 'max-width:240px;overflow-wrap:anywhere;' }, [
 							el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, [c.rule || 'final'])
 						]),
 						el('td', { class: 'sg-num sg-mono', style: 'white-space:nowrap;font-size:var(--sg-text-xs);' }, [

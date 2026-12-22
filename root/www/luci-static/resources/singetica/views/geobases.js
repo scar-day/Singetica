@@ -179,7 +179,7 @@ return baseclass.extend({
 			syncVis();
 
 			var infoNotice = usage.primary?.shared
-				? el('div', { class: 'sg-pill sg-pill-warn', style: 'margin-bottom:var(--sg-sp-sm);white-space:normal;' }, [
+				? el('div', { class: 'sg-callout sg-callout-warn' }, [
 					'Сейчас эта база входит в составное правило профиля. При сохранении для неё будет создано отдельное приоритетное правило.'
 				])
 				: null;
@@ -428,52 +428,56 @@ return baseclass.extend({
 
 			if (installedRs) {
 				if (!usage.primary) {
-					statusPill = el('span', { class: 'sg-pill sg-pill-info' }, ['Только база']);
+					statusPill = el('span', { class: 'sg-pill sg-pill-info', title: 'Только база' }, ['Только база']);
 				}
 				else if (usage.primary.action === 'reject') {
-					statusPill = el('span', { class: 'sg-pill sg-pill-bad' }, [usage.primary.invert ? 'Кроме: блок' : 'Блокировка']);
+					var rejectLbl = usage.primary.invert ? 'Кроме: блок' : 'Блокировка';
+					statusPill = el('span', { class: 'sg-pill sg-pill-bad', title: rejectLbl }, [rejectLbl]);
 				}
 				else {
-					statusPill = el('span', { class: 'sg-pill sg-pill-ok' }, [(usage.primary.invert ? 'Кроме: ' : '') + sgFmt.displayName(usage.primary.outbound)]);
+					var outLbl = (usage.primary.invert ? 'Кроме: ' : '') + sgFmt.displayName(usage.primary.outbound);
+					statusPill = el('span', { class: 'sg-pill sg-pill-ok', title: outLbl }, [outLbl]);
 				}
 				if (usage.primary?.invert)
-					extraPills.push(el('span', { class: 'sg-tag' }, ['Invert']));
+					extraPills.push(el('span', { class: 'sg-tag', title: 'Invert' }, ['Invert']));
 				if (usage.fakeip)
-					extraPills.push(el('span', { class: 'sg-tag' }, ['FakeIP']));
-				if (usage.primary?.source_ip_cidr?.length)
-					extraPills.push(el('span', { class: 'sg-tag' }, ['LAN: ' + usage.primary.source_ip_cidr.join(', ')]));
+					extraPills.push(el('span', { class: 'sg-tag', title: 'FakeIP' }, ['FakeIP']));
+				if (usage.primary?.source_ip_cidr?.length) {
+					var lanLbl = 'LAN: ' + usage.primary.source_ip_cidr.join(', ');
+					extraPills.push(el('span', { class: 'sg-tag', title: lanLbl }, [lanLbl]));
+				}
 				if (installedRs.update_interval)
 					extraPills.push(el('span', { class: 'sg-tag' }, ['Обн. ' + installedRs.update_interval]));
 			}
 
 			return el('article', { class: 'sg-geo-card' + (installedRs ? ' installed' : '') }, [
-				el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, [
+				el('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:0;' }, [
 					el('div', { class: 'sg-host-top' }, [
-						el('div', { style: 'min-width:0;' }, [
-							el('div', { class: 'sg-geo-title' }, [title]),
+						el('div', { style: 'min-width:0;flex:1 1 140px;' }, [
+							el('div', { class: 'sg-geo-title', title: title }, [title]),
 							el('div', { class: 'sg-geo-sub' }, subMeta)
 						]),
 						statusPill
 					].filter(Boolean)),
-					desc ? el('div', { class: 'sg-geo-desc' }, [desc]) : null,
-					installedRs ? el('div', { class: 'sg-inline-meta' }, [
-						el('span', { class: 'sg-tag sg-mono' }, [installedRs.tag])
+					desc ? el('div', { class: 'sg-geo-desc', title: desc }, [desc]) : null,
+					installedRs ? el('div', { class: 'sg-inline-meta', style: 'min-width:0;' }, [
+						el('span', { class: 'sg-tag sg-mono', title: installedRs.tag }, [installedRs.tag])
 					].concat(extraPills)) : null
 				].filter(Boolean)),
-				el('div', { class: 'sg-host-actions' }, [
+				el('div', { class: 'sg-host-actions' + (installedRs ? '' : ' is-uninstalled') }, [
 					installedRs ? el('button', {
 						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger',
 						click: async function() {
 							try { await persistProfile(sgProfile.removeGeobase(currentProfile(), installedRs.tag), false); }
 							catch (err) { sgDom.notice(err.message, 'error'); }
 						}
-					}, [sgIcons.svgIcon('trash', 13), 'Удалить']) : el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, ['Не подключена']),
+					}, [sgIcons.svgIcon('trash', 13), 'Удалить']) : null,
 					el('button', {
 						type: 'button',
 						class: 'sg-btn sg-btn-sm',
 						click: function() { openConfigureModal(preset, installedRs); }
 					}, [installedRs ? 'Настроить' : 'Подключить'])
-				])
+				].filter(Boolean))
 			]);
 		}
 
@@ -488,6 +492,9 @@ return baseclass.extend({
 			var matchedTags = new Set();
 			var cards = [];
 
+			var installedCards = [];
+			var availableCards = [];
+
 			geobaseCatalog.CATALOG.forEach(function(item) {
 				var inst = findInstalledMatch(profile, item);
 				if (inst) matchedTags.add(inst.tag);
@@ -498,21 +505,23 @@ return baseclass.extend({
 					var hay = (item.name + ' ' + item.tag + ' ' + item.desc + ' ' + item.src + ' ' + item.kind + ' ' + (inst?.tag || '')).toLowerCase();
 					if (hay.indexOf(q) < 0) return;
 				}
-				cards.push(renderCard(
+				var card = renderCard(
 					item.name,
 					[el('span', { class: 'sg-tag' }, [item.kind]), el('span', { class: 'sg-tag' }, [item.src]), el('span', { class: 'sg-muted' }, [geobaseCatalog.catLabel(item.cat)])],
 					item.desc,
 					inst,
 					item,
 					profile
-				));
+				);
+				if (inst) installedCards.push(card);
+				else availableCards.push(card);
 			});
 
 			if (activeCat === 'all' || activeCat === 'installed') {
 				installedList.forEach(function(rs) {
 					if (matchedTags.has(rs.tag)) return;
 					if (q && (rs.tag + ' ' + (rs.url || rs.path || '')).toLowerCase().indexOf(q) < 0) return;
-					cards.push(renderCard(
+					installedCards.push(renderCard(
 						rs.tag,
 						[el('span', { class: 'sg-tag' }, [rs.format || 'binary']), el('span', { class: 'sg-tag' }, ['Профиль'])],
 						rs.url || rs.path || '',
@@ -522,6 +531,8 @@ return baseclass.extend({
 					));
 				});
 			}
+
+			cards = installedCards.concat(availableCards);
 
 			var toolbar = el('div', { class: 'sg-toolbar' }, [
 				el('input', {

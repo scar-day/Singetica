@@ -137,7 +137,7 @@ return baseclass.extend({
 			var pingResultNode = null;
 			if (pingResult) {
 				if (pingResult.error) {
-					pingResultNode = el('div', { class: 'sg-pill sg-pill-bad' }, [pingResult.error]);
+					pingResultNode = el('div', { class: 'sg-callout sg-callout-bad', style: 'margin-top:var(--sg-sp-sm);margin-bottom:0;' }, [pingResult.error]);
 				}
 				else {
 					pingResultNode = el('div', { style: 'margin-top:var(--sg-sp-sm);' }, [

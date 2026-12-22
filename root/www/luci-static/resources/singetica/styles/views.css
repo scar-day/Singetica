@@ -591,10 +591,19 @@
 	transition: background-color var(--sg-dur-micro) var(--sg-ease-out), border-color var(--sg-dur-micro) var(--sg-ease-out);
 }
 
+.sg-geo-card {
+	padding: var(--sg-sp-sm) var(--sg-sp-md);
+	gap: var(--sg-sp-xs);
+}
+
 @media (hover: hover) {
 	.sg-host-card:hover,
 	.sg-geo-card:hover {
 		background-color: var(--sg-surface-2);
+	}
+	.sg-geo-card.installed:hover {
+		background-color: var(--sg-accent-soft);
+		border-color: var(--sg-accent);
 	}
 }
 
@@ -609,6 +618,24 @@
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: var(--sg-sp-xs);
+	min-width: 0;
+}
+
+.sg-geo-card .sg-host-top {
+	flex-wrap: wrap;
+	gap: 4px 8px;
+}
+
+.sg-geo-card .sg-tag,
+.sg-geo-card .sg-pill,
+.sg-host-card .sg-tag,
+.sg-host-card .sg-pill {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: middle;
 }
 
 .sg-host-name {
@@ -618,7 +645,7 @@
 	align-items: center;
 	gap: var(--sg-sp-xs);
 	color: var(--sg-text);
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 	min-width: 0;
 }
 
@@ -651,6 +678,14 @@
 	border-top: 1px solid var(--sg-border);
 }
 
+.sg-geo-card .sg-host-actions {
+	padding-top: var(--sg-sp-xs);
+}
+
+.sg-geo-card .sg-host-actions.is-uninstalled {
+	justify-content: flex-end;
+}
+
 .sg-geo-card.installed .sg-host-actions {
 	border-top-color: var(--sg-accent-line);
 }
@@ -659,6 +694,8 @@
 	font-weight: 600;
 	font-size: var(--sg-text-base);
 	color: var(--sg-text);
+	overflow-wrap: anywhere;
+	min-width: 0;
 }
 
 .sg-geo-sub {
@@ -668,12 +705,15 @@
 	align-items: center;
 	margin-top: 4px;
 	font-size: var(--sg-text-xs);
+	min-width: 0;
 }
 
 .sg-geo-desc {
 	font-size: var(--sg-text-sm);
 	color: var(--sg-text-2);
 	line-height: 1.45;
+	overflow-wrap: anywhere;
+	min-width: 0;
 }
 
 .sg-cat-bar {
@@ -767,7 +807,34 @@
 	padding: var(--sg-sp-md) var(--sg-sp-lg);
 	border-radius: var(--sg-r-md);
 	background: var(--sg-surface);
+	color: var(--sg-text);
+	border: 1px solid var(--sg-border);
+	box-shadow: var(--sg-shadow-raised);
 	margin-bottom: var(--sg-sp-md);
+}
+
+.sg-callout {
+	padding: var(--sg-sp-xs) var(--sg-sp-sm);
+	border-radius: var(--sg-r-sm);
+	border: 1px solid var(--sg-border);
+	background: var(--sg-surface-2);
+	color: var(--sg-text);
+	font-size: var(--sg-text-xs);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	margin-bottom: var(--sg-sp-sm);
+}
+
+.sg-callout-warn {
+	color: var(--sg-warn);
+	background: var(--sg-warn-soft);
+	border-color: var(--sg-warn-line);
+}
+
+.sg-callout-bad {
+	color: var(--sg-danger);
+	background: var(--sg-danger-soft);
+	border-color: var(--sg-danger-line);
 }
 
 .sg-summary-strip {
