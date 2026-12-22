@@ -5,6 +5,13 @@ import { clip, errorMessage, execute, runDir, saveState, selectorTag, shellQuote
 import { buildMasqueradeCurlHeaders, readMasquerade, validateProfile } from '/usr/share/ucode/singetica/profile.uc';
 import { shareLink, subscriptionNodes } from '/usr/share/ucode/singetica/subscription.uc';
 
+function isSubNodeTag(name) {
+	return type(name) == 'string' && (
+		substr(name, 0, 4) == 'sub:' ||
+		(index(name, '/sub') >= 0 && index(name, ' · ') >= 0)
+	);
+}
+
 function importSubscription(url, targetGroup) {
 	const saved = state();
 	url = trim(url || saved.subscription || '');
@@ -32,29 +39,58 @@ function importSubscription(url, targetGroup) {
 	const previousGroup = filter(outbounds, outbound => outbound.tag == groupTag)[0];
 	if (previousGroup && previousGroup.type != 'selector')
 		die('Тег ' + groupTag + ' занят в профиле');
-	const oldNodes = filter(previousGroup?.outbounds ?? [], name => substr(name, 0, 4) == 'sub:');
+	const oldNodes = filter(previousGroup?.outbounds ?? [], isSubNodeTag);
+	const keptManual = filter(previousGroup?.outbounds ?? [], name => index(oldNodes, name) < 0);
 	const newTags = map(imported.nodes, node => node.tag);
+	const mergedGroupOutbounds = [ ...newTags ];
+	for (let m in keptManual) {
+		if (index(mergedGroupOutbounds, m) < 0)
+			push(mergedGroupOutbounds, m);
+	}
 	const updated = [];
 	let replaced = false;
 	for (let outbound in outbounds) {
 		if (outbound.tag == groupTag) {
 			push(updated, {
-				type: 'selector', tag: groupTag, outbounds: newTags,
-				default: index(newTags, outbound.default) >= 0 ? outbound.default : newTags[0]
+				...outbound,
+				type: 'selector', tag: groupTag, outbounds: mergedGroupOutbounds,
+				default: index(mergedGroupOutbounds, outbound.default) >= 0 ? outbound.default : mergedGroupOutbounds[0]
 			});
 			replaced = true;
 		}
 		else if (index(oldNodes, outbound.tag) < 0) {
 			if (index(newTags, outbound.tag) >= 0)
 				die('Имя сервера из подписки совпадает с тегом в профиле');
+			if ((outbound.type == 'selector' || outbound.type == 'urltest') && type(outbound.outbounds) == 'array') {
+				const hadOld = length(filter(outbound.outbounds, t => index(oldNodes, t) >= 0)) > 0;
+				if (hadOld) {
+					const nextMembers = [ ...newTags ];
+					for (let t in outbound.outbounds) {
+						if (index(oldNodes, t) < 0 && index(nextMembers, t) < 0)
+							push(nextMembers, t);
+					}
+					push(updated, {
+						...outbound,
+						outbounds: nextMembers,
+						default: outbound.default != null
+							? (index(nextMembers, outbound.default) >= 0 ? outbound.default : nextMembers[0])
+							: outbound.default
+					});
+					continue;
+				}
+			}
 			push(updated, outbound);
 		}
 	}
 	if (!replaced)
-		push(updated, { type: 'selector', tag: groupTag, outbounds: newTags, default: newTags[0] });
+		push(updated, { type: 'selector', tag: groupTag, outbounds: mergedGroupOutbounds, default: mergedGroupOutbounds[0] });
 	for (let node in imported.nodes)
 		push(updated, node);
 	profile.outbounds = updated;
+	for (let rule in (profile.route?.rules ?? [])) {
+		if (rule.outbound && index(oldNodes, rule.outbound) >= 0)
+			rule.outbound = groupTag;
+	}
 	if (saved.managed !== false) {
 		profile.route ??= {};
 		profile.route.final = groupTag;

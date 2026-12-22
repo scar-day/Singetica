@@ -27,13 +27,23 @@ return baseclass.extend({
 		var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
 		var wrap = el('div');
 
-		function detectSubGroup(profile) {
+		function detectSubGroup(profile, activeGroupName) {
 			var outbounds = profile?.outbounds || [];
-			var found = outbounds.find(function(o) {
+			var foundSub = outbounds.find(function(o) {
 				return o && o.type === 'selector' && Array.isArray(o.outbounds) &&
 					o.outbounds.some(function(tag) { return typeof tag === 'string' && tag.indexOf('sub:') === 0; });
 			});
-			return found ? found.tag : 'sub-selection';
+			if (foundSub) return foundSub.tag;
+			var foundForkop = outbounds.find(function(o) {
+				return o && o.type === 'selector' && Array.isArray(o.outbounds) &&
+					o.outbounds.some(function(tag) { return typeof tag === 'string' && tag.indexOf('/sub') >= 0 && tag.indexOf(' · ') >= 0; });
+			});
+			if (foundForkop) return foundForkop.tag;
+			if (activeGroupName) {
+				var activeSel = outbounds.find(function(o) { return o && o.type === 'selector' && o.tag === activeGroupName; });
+				if (activeSel) return activeSel.tag;
+			}
+			return 'sub-selection';
 		}
 
 		async function refreshSubscriptionQuick(activeGroupName) {
@@ -50,7 +60,7 @@ return baseclass.extend({
 					return;
 				}
 				var prof = JSON.parse(res.config || '{}');
-				var targetGroup = detectSubGroup(prof);
+				var targetGroup = detectSubGroup(prof, activeGroupName);
 				var out = sgRpc.checked(await sgRpc.calls.subscribe(savedUrl, targetGroup));
 				await ctx.reloadProfile();
 				var restarted = false;
@@ -83,7 +93,7 @@ return baseclass.extend({
 			try {
 				var res = sgRpc.checked(await sgRpc.calls.profile());
 				var prof = JSON.parse(res.config || '{}');
-				var defaultGroup = detectSubGroup(prof);
+				var defaultGroup = detectSubGroup(prof, activeGroupName);
 				var currentUrl = res.subscription || '';
 				var urlVisible = false;
 
