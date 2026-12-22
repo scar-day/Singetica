@@ -43,7 +43,7 @@
 	--sg-dur-long: 340ms;
 
 	/* Shell dimensions & z-layers */
-	--sg-rail-w: 236px;
+	--sg-rail-w: 216px;
 	--sg-topbar-h: 62px;
 	--sg-container-max: 1440px;
 	--sg-z-base: 1;

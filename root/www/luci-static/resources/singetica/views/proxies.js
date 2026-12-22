@@ -191,7 +191,7 @@ return baseclass.extend({
 			timeoutSel.addEventListener('change', function() { testTimeout = Number(timeoutSel.value); });
 
 			var searchIn = el('input', {
-				type: 'search', class: 'sg-input', placeholder: 'Поиск узла…',
+				type: 'search', class: 'sg-input sg-proxy-search', placeholder: 'Поиск узла…',
 				'data-sg-focus': 'px-search',
 				'aria-label': 'Поиск узла',
 				value: proxySearch,
@@ -239,7 +239,7 @@ return baseclass.extend({
 				click: function() { if (delayRun) delayRun.cancelled = true; }
 			}, ['Отменить']) : null;
 
-			var groupsCard = el('section', { class: 'sg-panel', style: 'padding:var(--sg-sp-sm);' }, [
+			var groupsCard = el('section', { class: 'sg-panel sg-proxy-groups' }, [
 				el('div', { class: 'sg-group-list' }, groups.map(function(g) {
 					return el('button', {
 						type: 'button',
@@ -256,20 +256,24 @@ return baseclass.extend({
 				}))
 			]);
 
-			var controlsCard = el('section', { class: 'sg-panel sg-proxy-controls', style: 'padding:var(--sg-sp-sm);' }, [
-				addProxyBtn,
-				updateSubBtn,
-				pingGroupBtn,
-				cancelBtn,
-				searchIn,
-				sortSel,
-				urlSel,
-				customUrlIn,
-				timeoutSel,
-				el('div', { class: 'sg-proxy-row2' }, [hideBtn, viewBtn])
-			].filter(Boolean));
-
-			var sidebar = el('div', { class: 'sg-proxy-sidebar' }, [groupsCard, controlsCard]);
+			var toolbar = el('div', { class: 'sg-proxy-toolbar' }, [
+				el('div', { class: 'sg-proxy-bar-main' }, [
+					el('div', { class: 'sg-proxy-actions' }, [
+						addProxyBtn,
+						updateSubBtn,
+						pingGroupBtn,
+						cancelBtn
+					].filter(Boolean)),
+					searchIn
+				]),
+				el('div', { class: 'sg-proxy-bar-filters' }, [
+					sortSel,
+					urlSel,
+					customUrlIn,
+					timeoutSel,
+					el('div', { class: 'sg-proxy-view-group' }, [hideBtn, viewBtn])
+				])
+			]);
 
 			var q = proxySearch.trim().toLowerCase();
 			var names = activeGroup.all.filter(function(n) {
@@ -298,6 +302,7 @@ return baseclass.extend({
 						(isSelector ? 'Активный: ' : 'Авто: ') + (activeGroup.now ? sgFmt.displayName(activeGroup.now) : '—')
 					])
 				]),
+				toolbar,
 				names.length ? el('div', { class: listMode ? 'sg-nodes-list' : 'sg-nodes-grid' }, names.map(function(name) {
 					var isSelected = name === activeGroup.now;
 					var pInfo = status.proxies?.[name] || {};
@@ -349,7 +354,7 @@ return baseclass.extend({
 				})) : el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Нет узлов, подходящих под фильтр.'])
 			]);
 
-			sgDom.replacePreservingFocus(wrap, [el('div', { class: 'sg-proxy-layout' }, [sidebar, nodesPanel])]);
+			sgDom.replacePreservingFocus(wrap, [el('div', { class: 'sg-proxy-layout' }, [groupsCard, nodesPanel])]);
 		}
 
 		return {

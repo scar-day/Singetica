@@ -252,25 +252,21 @@
 .sg-proto-seg-tcp { background: var(--sg-series-1); }
 .sg-proto-seg-udp { background: var(--sg-series-2); }
 
-/* Proxies view: clean two-column workspace */
+/* Proxies view: full-width groups bar + compact horizontal toolbar + balanced node grid */
 .sg-proxy-layout {
-	display: grid;
-	grid-template-columns: 264px minmax(0, 1fr);
-	gap: var(--sg-sp-md);
-	align-items: start;
-}
-
-.sg-proxy-sidebar {
 	display: flex;
 	flex-direction: column;
 	gap: var(--sg-sp-md);
-	min-width: 0;
+}
+
+.sg-root .sg-proxy-groups {
+	padding: var(--sg-sp-sm);
 }
 
 .sg-group-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--sg-sp-3xs);
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+	gap: var(--sg-sp-xs);
 }
 
 .sg-group-btn {
@@ -278,24 +274,27 @@
 	flex-direction: column;
 	gap: 2px;
 	width: 100%;
+	min-width: 0;
 	padding: var(--sg-sp-xs) var(--sg-sp-sm);
 	border-radius: var(--sg-r-sm);
-	border: 1px solid transparent;
+	border: 1px solid var(--sg-border);
 	background: transparent;
 	color: var(--sg-text);
 	text-align: left;
 	cursor: pointer;
-	transition: background-color var(--sg-dur-micro) var(--sg-ease-out), color var(--sg-dur-micro) var(--sg-ease-out);
+	transition: background-color var(--sg-dur-micro) var(--sg-ease-out), border-color var(--sg-dur-micro) var(--sg-ease-out), color var(--sg-dur-micro) var(--sg-ease-out);
 }
 
 @media (hover: hover) {
 	.sg-group-btn:hover {
 		background-color: var(--sg-hover);
+		border-color: var(--sg-border-strong);
 	}
 }
 
 .sg-group-btn[aria-pressed="true"] {
 	background-color: var(--sg-accent-soft);
+	border-color: var(--sg-accent-line);
 	color: var(--sg-accent-text);
 }
 
@@ -306,6 +305,14 @@
 	gap: var(--sg-sp-xs);
 	font-weight: 600;
 	font-size: var(--sg-text-sm);
+	min-width: 0;
+}
+
+.sg-group-top > span:first-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .sg-group-now {
@@ -321,27 +328,41 @@
 	opacity: 0.85;
 }
 
-.sg-proxy-controls {
+.sg-proxy-toolbar {
 	display: flex;
 	flex-direction: column;
 	gap: var(--sg-sp-xs);
-	min-width: 0;
+	padding-bottom: var(--sg-sp-sm);
+	margin-bottom: var(--sg-sp-md);
+	border-bottom: 1px solid var(--sg-border);
 }
 
-.sg-root .sg-proxy-controls input.sg-input,
-.sg-root .sg-proxy-controls select.sg-select,
-.sg-root .sg-proxy-controls > button.sg-btn,
-.sg-root .sg-proxy-controls > * {
-	width: 100%;
-	max-width: 100%;
-	flex: none;
-}
-
-.sg-proxy-row2 {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: var(--sg-sp-xs);
+.sg-proxy-bar-main,
+.sg-proxy-bar-filters {
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
+	gap: var(--sg-sp-xs);
+}
+
+.sg-proxy-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sg-sp-xs);
+}
+
+.sg-root .sg-proxy-search {
+	margin-left: auto;
+	flex: 1 1 180px;
+	max-width: 280px;
+}
+
+.sg-proxy-view-group {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--sg-sp-xs);
+	margin-left: auto;
 }
 
 .sg-root .sg-proxy-view-btn {
@@ -353,8 +374,8 @@
 /* Node tiles: single containment layer (no border inside card) */
 .sg-nodes-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-	gap: var(--sg-sp-xs);
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+	gap: var(--sg-sp-sm);
 }
 
 .sg-nodes-list {

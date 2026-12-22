@@ -1,7 +1,11 @@
+/* Seamless canvas blend inside OpenWrt LuCI bootstrap layout */
+body:has(> #maincontent.container .sg-root) {
+	background-color: var(--sg-bg);
+}
+
 /* Two-zone console shell: persistent left rail + workspace column */
 .sg-root {
 	width: 100%;
-	min-height: calc(100dvh - 110px);
 	background: var(--sg-bg);
 	color: var(--sg-text);
 	border-radius: var(--sg-r-lg);
@@ -12,7 +16,6 @@
 .sg-shell {
 	display: grid;
 	grid-template-columns: var(--sg-rail-w) minmax(0, 1fr);
-	min-height: calc(100dvh - 112px);
 	max-width: var(--sg-container-max);
 	margin-inline: auto;
 }
