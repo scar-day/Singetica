@@ -10,6 +10,21 @@ function el(tag, attrs, children) {
 	return sgDom.el(tag, attrs, children);
 }
 
+function skipSummary(skipped, reasons) {
+	if (typeof sgFmt.formatSkippedSummary === 'function')
+		return sgFmt.formatSkippedSummary(skipped, reasons);
+	var n = Number(skipped) || 0;
+	if (n <= 0) return '';
+	var r = reasons || {};
+	var parts = [];
+	if (r.xhttp > 0) parts.push(r.xhttp + ' XHTTP (не поддерживается sing-box)');
+	if (r.transport > 0) parts.push(r.transport + ' неподд. транспорт');
+	if (r.invalid_host > 0) parts.push(r.invalid_host + ' служебных строк');
+	if (r.scheme > 0) parts.push(r.scheme + ' неподд. схема');
+	if (r.other > 0) parts.push(r.other + ' прочее');
+	return 'пропущено ' + n + (parts.length ? (': ' + parts.join(', ')) : '');
+}
+
 return baseclass.extend({
 	create: function(ctx) {
 		var wrap = el('div');
@@ -171,7 +186,7 @@ return baseclass.extend({
 									]),
 									res.size_bytes != null ? el('span', { class: 'sg-pill sg-num' }, [sgFmt.formatBytes(res.size_bytes)]) : null,
 									el('span', { class: 'sg-pill ' + (res.hosts_count > 0 ? 'sg-pill-ok' : 'sg-pill-warn') }, [
-										'Прокси-хостов: ' + res.hosts_count + (res.skipped ? (' (' + sgFmt.formatSkippedSummary(res.skipped, res.skipped_reasons) + ')') : '')
+										'Прокси-хостов: ' + res.hosts_count + (res.skipped ? (' (' + skipSummary(res.skipped, res.skipped_reasons) + ')') : '')
 									]),
 									res.userinfo ? el('span', { class: 'sg-pill sg-mono' }, [res.userinfo]) : null
 								].filter(Boolean);
@@ -212,7 +227,7 @@ return baseclass.extend({
 									restarted = true;
 								}
 								await ctx.refreshStatus();
-								var skipSubNote = sgFmt.formatSkippedSummary(res.skipped, res.skipped_reasons);
+								var skipSubNote = skipSummary(res.skipped, res.skipped_reasons);
 								sgDom.notice(
 									'Загружено серверов: ' + res.imported +
 									(skipSubNote ? ('. ' + skipSubNote[0].toUpperCase() + skipSubNote.slice(1)) : '') +

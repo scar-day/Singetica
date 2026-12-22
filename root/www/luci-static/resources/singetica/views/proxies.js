@@ -9,6 +9,21 @@ function el(tag, attrs, children) {
 	return sgDom.el(tag, attrs, children);
 }
 
+function skipSummary(skipped, reasons) {
+	if (typeof sgFmt.formatSkippedSummary === 'function')
+		return sgFmt.formatSkippedSummary(skipped, reasons);
+	var n = Number(skipped) || 0;
+	if (n <= 0) return '';
+	var r = reasons || {};
+	var parts = [];
+	if (r.xhttp > 0) parts.push(r.xhttp + ' XHTTP (не поддерживается sing-box)');
+	if (r.transport > 0) parts.push(r.transport + ' неподд. транспорт');
+	if (r.invalid_host > 0) parts.push(r.invalid_host + ' служебных строк');
+	if (r.scheme > 0) parts.push(r.scheme + ' неподд. схема');
+	if (r.other > 0) parts.push(r.other + ' прочее');
+	return 'пропущено ' + n + (parts.length ? (': ' + parts.join(', ')) : '');
+}
+
 return baseclass.extend({
 	create: function(ctx) {
 		var selectedGroupName = '';
@@ -71,7 +86,7 @@ return baseclass.extend({
 				}
 				await ctx.refreshStatus();
 				selectedGroupName = out.group || targetGroup;
-				var skipNote = sgFmt.formatSkippedSummary(out.skipped, out.skipped_reasons);
+				var skipNote = skipSummary(out.skipped, out.skipped_reasons);
 				sgDom.notice(
 					'Подписка обновлена: серверов ' + out.imported +
 					(skipNote ? (' (' + skipNote + ')') : '') +
@@ -152,7 +167,7 @@ return baseclass.extend({
 					await ctx.refreshStatus();
 					selectedGroupName = out.group || targetGroup;
 					render();
-					var skipModalNote = sgFmt.formatSkippedSummary(out.skipped, out.skipped_reasons);
+					var skipModalNote = skipSummary(out.skipped, out.skipped_reasons);
 					sgDom.notice(
 						'Обновлено серверов: ' + out.imported +
 						(skipModalNote ? (' (' + skipModalNote + ')') : '') +
