@@ -1,6 +1,7 @@
 'use strict';
 'require baseclass';
 'require ui';
+'require singetica.core.icons as sgIcons';
 
 var BOOL_ATTRS = { disabled: 1, checked: 1, selected: 1, hidden: 1, readonly: 1, required: 1, multiple: 1 };
 var themeWatchAttached = false;
@@ -53,14 +54,21 @@ function replacePreservingFocus(container, children) {
 
 function showModal(titleText, bodyNodes, onSave) {
 	var backdrop = el('div', { class: 'sg-modal-backdrop' });
-	var close = function() { backdrop.remove(); };
+	var onKey = function(ev) {
+		if (ev.key === 'Escape') close();
+	};
+	var close = function() {
+		document.removeEventListener('keydown', onKey);
+		backdrop.remove();
+	};
+	document.addEventListener('keydown', onKey);
 	backdrop.addEventListener('click', function(ev) {
 		if (ev.target === backdrop) close();
 	});
 
 	var saveBtn = el('button', { type: 'button', class: 'sg-btn sg-btn-primary' }, ['Сохранить']);
-	var saveApplyBtn = el('button', { type: 'button', class: 'sg-btn sg-btn-warn' }, ['Сохранить и применить']);
-	var cancelBtn = el('button', { type: 'button', class: 'sg-btn' }, ['Отмена']);
+	var saveApplyBtn = el('button', { type: 'button', class: 'sg-btn' }, ['Сохранить и применить']);
+	var cancelBtn = el('button', { type: 'button', class: 'sg-btn sg-btn-ghost' }, ['Отмена']);
 	cancelBtn.addEventListener('click', close);
 
 	var runSave = async function(apply) {
@@ -79,13 +87,13 @@ function showModal(titleText, bodyNodes, onSave) {
 	saveBtn.addEventListener('click', function() { runSave(false); });
 	saveApplyBtn.addEventListener('click', function() { runSave(true); });
 
-	var modal = el('div', { class: 'sg-modal', role: 'dialog', 'aria-modal': 'true' }, [
+	var modal = el('div', { class: 'sg-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText }, [
 		el('div', { class: 'sg-modal-head' }, [
 			el('h3', {}, [titleText]),
-			el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: close }, ['✕'])
+			el('button', { type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost sg-btn-icon', 'aria-label': 'Закрыть', click: close }, [sgIcons.svgIcon('close', 16)])
 		]),
 		el('div', {}, bodyNodes),
-		el('div', { class: 'sg-modal-foot' }, [cancelBtn, saveBtn, saveApplyBtn])
+		el('div', { class: 'sg-modal-foot' }, [cancelBtn, saveApplyBtn, saveBtn])
 	]);
 	backdrop.appendChild(modal);
 	document.body.appendChild(backdrop);

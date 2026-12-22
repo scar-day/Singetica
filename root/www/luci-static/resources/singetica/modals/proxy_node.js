@@ -45,13 +45,18 @@ function openProxyNode(opts) {
 	var obfsPwIn = el('input', { type: 'text', class: 'sg-input', placeholder: 'Пароль salamander (Hysteria2)', value: node.obfs?.password || '' });
 
 	var memberGroups = new Set();
-	cats.groups.forEach(function(g) {
-		if ((oldTag && (g.outbounds || []).indexOf(oldTag) >= 0) ||
-			(!oldTag && (preferredGroupTag ? g.tag === preferredGroupTag : g === cats.groups[0])))
-			memberGroups.add(g.tag);
-	});
-	if (!oldTag && !memberGroups.size && cats.groups.length)
-		memberGroups.add(cats.groups[0].tag);
+	if (Array.isArray(opts.preserveGroups)) {
+		opts.preserveGroups.forEach(function(gTag) { memberGroups.add(gTag); });
+	}
+	else {
+		cats.groups.forEach(function(g) {
+			if ((oldTag && (g.outbounds || []).indexOf(oldTag) >= 0) ||
+				(!oldTag && (preferredGroupTag ? g.tag === preferredGroupTag : g === cats.groups[0])))
+				memberGroups.add(g.tag);
+		});
+		if (!oldTag && !memberGroups.size && cats.groups.length)
+			memberGroups.add(cats.groups[0].tag);
+	}
 	var groupChecks = el('div', { class: 'sg-checks' }, cats.groups.map(function(g) {
 		var cb = el('input', { type: 'checkbox', checked: memberGroups.has(g.tag) });
 		cb.addEventListener('change', function() {
@@ -61,36 +66,39 @@ function openProxyNode(opts) {
 	}));
 
 	var modalHandle = null;
-	var quickLinkBar = null;
-	if (!oldTag && !existingNode) {
-		var qLinkIn = el('input', {
-			type: 'text', class: 'sg-input sg-grow sg-mono',
-			placeholder: 'Быстро: вставьте ссылку vless://, hy2://, ss://, trojan://, vmess://'
-		});
-		quickLinkBar = el('div', { class: 'sg-toolbar', style: 'padding-bottom:10px;border-bottom:1px solid var(--sg-border);' }, [
-			qLinkIn,
-			el('button', {
-				type: 'button', class: 'sg-btn sg-btn-sm sg-btn-primary',
-				click: async function() {
-					var lnk = qLinkIn.value.trim();
-					if (!lnk) return;
-					try {
-						var res = sgRpc.checked(await sgRpc.calls.parseLink(lnk));
-						if (modalHandle) modalHandle.close();
-						openProxyNode({
-							profile: opts.getProfile(),
-							existingNode: res.node,
-							isNewFromParsed: true,
-							preferredGroupTag: preferredGroupTag,
-							getProfile: opts.getProfile,
-							persistProfile: opts.persistProfile
-						});
-					}
-					catch (err) { sgDom.notice(err.message, 'error'); }
+	var qLinkIn = el('input', {
+		type: 'text', class: 'sg-input sg-grow sg-mono',
+		'aria-label': 'Ссылка на прокси-узел',
+		placeholder: oldTag
+			? 'Обновить из ссылки: vless://, hy2://, ss://, trojan://, vmess://…'
+			: 'Быстро: вставьте ссылку vless://, hy2://, ss://, trojan://, vmess://…'
+	});
+	var quickLinkBar = el('div', { class: 'sg-toolbar', style: 'padding-bottom:var(--sg-sp-sm);border-bottom:1px solid var(--sg-border);' }, [
+		qLinkIn,
+		el('button', {
+			type: 'button', class: 'sg-btn sg-btn-sm',
+			click: async function() {
+				var lnk = qLinkIn.value.trim();
+				if (!lnk) return;
+				try {
+					var res = sgRpc.checked(await sgRpc.calls.parseLink(lnk));
+					var nextNode = res.node;
+					if (oldTag) nextNode.tag = oldTag;
+					if (modalHandle) modalHandle.close();
+					openProxyNode({
+						profile: opts.getProfile(),
+						existingNode: nextNode,
+						isNewFromParsed: !oldTag,
+						preferredGroupTag: preferredGroupTag,
+						preserveGroups: Array.from(memberGroups),
+						getProfile: opts.getProfile,
+						persistProfile: opts.persistProfile
+					});
 				}
-			}, ['Разобрать ссылку'])
-		]);
-	}
+				catch (err) { sgDom.notice(err.message, 'error'); }
+			}
+		}, [oldTag ? 'Обновить из ссылки' : 'Разобрать ссылку'])
+	]);
 
 	modalHandle = sgDom.showModal(oldTag ? ('Редактировать узел: ' + sgFmt.displayName(oldTag)) : 'Новый прокси-хост', [
 		quickLinkBar,

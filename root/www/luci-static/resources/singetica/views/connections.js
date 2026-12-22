@@ -48,11 +48,12 @@ return baseclass.extend({
 			var searchIn = el('input', {
 				type: 'search', class: 'sg-input sg-grow',
 				'data-sg-focus': 'conn-search',
-				placeholder: 'Фильтр: хост, IP клиента, правило, прокси...',
+				'aria-label': 'Фильтр соединений',
+				placeholder: 'Фильтр: хост, IP клиента, правило, прокси…',
 				value: query,
 				input: function(ev) { query = ev.target.value; renderRowsOnly(); }
 			});
-			var sortSel = el('select', { class: 'sg-select' }, [
+			var sortSel = el('select', { class: 'sg-select', 'aria-label': 'Сортировка соединений' }, [
 				el('option', { value: 'traffic', selected: sortBy === 'traffic' }, ['По трафику']),
 				el('option', { value: 'newest', selected: sortBy === 'newest' }, ['Сначала новые']),
 				el('option', { value: 'host', selected: sortBy === 'host' }, ['По IP назначения'])
@@ -62,7 +63,7 @@ return baseclass.extend({
 			var pauseBtn = el('button', {
 				type: 'button', class: 'sg-btn' + (paused ? ' sg-btn-warn' : ''),
 				click: function() { paused = !paused; render(); }
-			}, [paused ? 'Возобновить' : 'Пауза']);
+			}, [sgIcons.svgIcon(paused ? 'play' : 'pause', 13), paused ? 'Возобновить' : 'Пауза']);
 
 			var refreshBtn = el('button', {
 				type: 'button', class: 'sg-btn',
@@ -79,28 +80,30 @@ return baseclass.extend({
 					}
 					catch (err) { sgDom.notice(err.message, 'error'); }
 				}
-			}, ['Закрыть все']);
+			}, [sgIcons.svgIcon('trash', 13), 'Закрыть все']);
 
-			var summaryBar = el('div', { class: 'sg-toolbar sg-muted sg-num', style: 'justify-content:space-between;' }, [
-				el('span', {}, [
-					data && !data.error
-						? ('Активных соединений: ' + data.total_count + (data.total_count > 150 ? ' (показаны топ-150)' : '') +
-							' · ↓ ' + sgFmt.formatBytes(data.download_total) + ' · ↑ ' + sgFmt.formatBytes(data.upload_total))
-						: (data?.error || 'Нажмите «Обновить» или запустите службу')
-				])
-			]);
+			var summaryItems = [];
+			if (data && !data.error) {
+				summaryItems.push(el('span', {}, ['Активных: ' + data.total_count + (data.total_count > 150 ? ' (показаны топ-150)' : '')]));
+				summaryItems.push(el('span', {}, ['Загрузка ' + sgFmt.formatBytes(data.download_total)]));
+				summaryItems.push(el('span', {}, ['Отдача ' + sgFmt.formatBytes(data.upload_total)]));
+			}
+			else {
+				summaryItems.push(el('span', {}, [data?.error || 'Нажмите «Обновить» или запустите службу.']));
+			}
+			var summaryBar = el('div', { class: 'sg-summary-strip' }, summaryItems);
 
 			var tbody = el('tbody');
 			var table = el('div', { class: 'sg-table-wrap' }, [
 				el('table', { class: 'sg-table' }, [
 					el('thead', {}, [
 						el('tr', {}, [
-							el('th', {}, ['Клиент (IP)']),
-							el('th', {}, ['Назначение (IP)']),
+							el('th', {}, ['Клиент']),
+							el('th', {}, ['Назначение']),
 							el('th', {}, ['Сеть']),
-							el('th', {}, ['Цепочка / Прокси']),
+							el('th', {}, ['Цепочка / прокси']),
 							el('th', {}, ['Правило']),
-							el('th', {}, ['Трафик ↓ / ↑']),
+							el('th', {}, ['Трафик']),
 							el('th', {}, ['Действия'])
 						])
 					]),
@@ -132,7 +135,7 @@ return baseclass.extend({
 
 				if (!conns.length) {
 					tbody.replaceChildren(el('tr', {}, [
-						el('td', { colspan: 7, class: 'sg-muted', style: 'text-align:center;padding:20px;' }, [
+						el('td', { colspan: 7, class: 'sg-muted', style: 'text-align:center;padding:var(--sg-sp-lg);' }, [
 							q ? 'Совпадений не найдено.' : 'Нет активных соединений.'
 						])
 					]));
@@ -145,29 +148,31 @@ return baseclass.extend({
 					var srcName = hostMap.get(srcIp);
 					var destHost = md.host || '';
 					var destIp = md.destinationIP || '';
-					var srcTitle = (srcName ? srcName + ' · ' : '') + srcIp + (md.sourcePort ? ':' + md.sourcePort : '');
+					var srcTitle = (srcName ? srcName + ', ' : '') + srcIp + (md.sourcePort ? ':' + md.sourcePort : '');
 					var destTitle = (destHost ? destHost + (destIp ? ' (' + destIp + ')' : '') : (destIp || '—')) + (md.destinationPort ? ':' + md.destinationPort : '');
-					var chains = (c.chains || []).slice().reverse().map(sgFmt.displayName).join(' → ');
+					var chains = (c.chains || []).slice().reverse().map(sgFmt.displayName).join(' / ');
 					return el('tr', {}, [
 						el('td', { title: srcTitle }, [
-							el('span', { class: 'sg-mono' }, [srcIp])
-						]),
+							el('span', { class: 'sg-mono' }, [srcIp]),
+							srcName ? el('div', { class: 'sg-muted', style: 'font-size:11px;' }, [srcName]) : null
+						].filter(Boolean)),
 						el('td', { title: destTitle }, [
-							el('span', { class: 'sg-mono' }, [destIp || destHost || '—'])
-						]),
+							el('span', { class: 'sg-mono' }, [destHost || destIp || '—']),
+							destHost && destIp ? el('div', { class: 'sg-muted sg-mono', style: 'font-size:11px;' }, [destIp]) : null
+						].filter(Boolean)),
 						el('td', {}, [
 							el('span', { class: 'sg-tag' }, [(md.network || '').toUpperCase()]),
-							md.type ? el('div', { class: 'sg-muted', style: 'font-size:0.72rem;' }, [md.type]) : null
+							md.type ? el('div', { class: 'sg-muted', style: 'font-size:11px;margin-top:2px;' }, [md.type]) : null
 						].filter(Boolean)),
-						el('td', {}, [el('span', { class: 'sg-pill sg-pill-ok' }, [chains || '—'])]),
+						el('td', {}, [el('span', { class: 'sg-pill sg-pill-info' }, [chains || '—'])]),
 						el('td', { style: 'max-width:220px;overflow-wrap:anywhere;' }, [
-							el('span', { class: 'sg-muted', style: 'font-size:0.78rem;' }, [c.rule || 'final'])
+							el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, [c.rule || 'final'])
 						]),
-						el('td', { class: 'sg-num sg-mono', style: 'white-space:nowrap;' }, [
-							'↓ ' + sgFmt.formatBytes(c.download) + ' / ↑ ' + sgFmt.formatBytes(c.upload)
+						el('td', { class: 'sg-num sg-mono', style: 'white-space:nowrap;font-size:var(--sg-text-xs);' }, [
+							sgFmt.formatBytes(c.download) + ' / ' + sgFmt.formatBytes(c.upload)
 						]),
 						el('td', {}, [
-							el('div', { style: 'display:flex;gap:4px;' }, [
+							el('div', { class: 'sg-row-actions' }, [
 								el('button', {
 									type: 'button', class: 'sg-btn sg-btn-sm', title: 'Создать правило для этого хоста',
 									click: function() {
@@ -177,9 +182,10 @@ return baseclass.extend({
 										if (srcIp && srcIp !== '—') prefill.source_ip_cidr = [sgFmt.normalizeCidr(srcIp)];
 										ctx.onAddHostRule(prefill);
 									}
-								}, ['+ Правило']),
+								}, [sgIcons.svgIcon('plus', 12), 'Правило']),
 								el('button', {
-									type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger', title: 'Закрыть соединение',
+									type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger sg-btn-icon',
+									title: 'Закрыть соединение', 'aria-label': 'Закрыть соединение',
 									click: async function() {
 										try {
 											sgRpc.checked(await sgRpc.calls.closeConnection(c.id));
@@ -187,17 +193,17 @@ return baseclass.extend({
 										}
 										catch (err) { sgDom.notice(err.message, 'error'); }
 									}
-								}, ['✕'])
+								}, [sgIcons.svgIcon('close', 13)])
 							])
 						])
 					]);
 				}));
 			}
 
+			var panel = el('section', { class: 'sg-panel' }, [summaryBar, table]);
 			sgDom.replacePreservingFocus(wrap, [
 				el('div', { class: 'sg-toolbar' }, [searchIn, sortSel, pauseBtn, refreshBtn, closeAllBtn]),
-				summaryBar,
-				table
+				panel
 			]);
 			renderRowsOnly();
 		}

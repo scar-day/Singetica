@@ -27,69 +27,73 @@ return baseclass.extend({
 				var pt = status.proxies[k]?.type;
 				return pt && pt !== 'Selector' && pt !== 'URLTest' && pt !== 'Fallback' && pt !== 'Direct' && pt !== 'Reject';
 			}).length;
+			var isGlobal = !!(status.route_final && status.route_direct && status.route_final !== status.route_direct);
 
-			var kpiGrid = el('div', { class: 'sg-grid-4' }, [
-				el('div', { class: 'sg-card' }, [
-					el('div', { class: 'sg-kpi-label' }, ['Скорость трафика', el('span', { class: 'sg-pill sg-pill-ok' }, ['Live'])]),
-					el('div', { class: 'sg-kpi-val sg-num' }, ['↓ ' + sgFmt.formatSpeed(speed.rxBps)]),
-					el('div', { class: 'sg-kpi-sub sg-num' }, ['↑ ' + sgFmt.formatSpeed(speed.txBps) + ' · Всего ↓ ' + sgFmt.formatBytes(t.download_total || 0) + ' / ↑ ' + sgFmt.formatBytes(t.upload_total || 0)])
-				]),
-				el('div', { class: 'sg-card' }, [
-					el('div', { class: 'sg-kpi-label' }, ['Активные соединения']),
-					el('div', { class: 'sg-kpi-val sg-num' }, [String(t.connections_count ?? 0)]),
-					el('div', { class: 'sg-kpi-sub' }, [
-						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm',
-							click: function() { ctx.showTab('connections'); }
-						}, ['Открыть таблицу →'])
+			/* Unified Hairline Status & Speed Ribbon (zero nested borders) */
+			var ribbon = el('section', { class: 'sg-ribbon', 'aria-label': 'Сводка состояния' }, [
+				el('div', { class: 'sg-stat' }, [
+					el('div', { class: 'sg-kpi-label' }, ['Загрузка', el('span', { class: 'sg-pill sg-pill-ok' }, ['Live'])]),
+					el('div', { class: 'sg-kpi-val' }, [sgFmt.formatSpeed(speed.rxBps)]),
+					el('div', { class: 'sg-kpi-sub sg-num' }, [
+						el('span', {}, ['Отдача ' + sgFmt.formatSpeed(speed.txBps)]),
+						el('span', {}, ['Всего ' + sgFmt.formatBytes(t.download_total || 0)])
 					])
 				]),
-				el('div', { class: 'sg-card' }, [
+				el('div', { class: 'sg-stat' }, [
+					el('div', { class: 'sg-kpi-label' }, ['Активные соединения']),
+					el('div', { class: 'sg-kpi-val' }, [String(t.connections_count ?? 0)]),
+					el('div', { class: 'sg-kpi-sub' }, [
+						el('button', {
+							type: 'button', class: 'sg-kpi-action',
+							click: function() { ctx.showTab('connections'); }
+						}, ['Открыть таблицу', sgIcons.svgIcon('chevronRight', 13)])
+					])
+				]),
+				el('div', { class: 'sg-stat' }, [
 					el('div', { class: 'sg-kpi-label' }, ['Память ядра']),
-					el('div', { class: 'sg-kpi-val sg-num' }, [status.rss_kib > 0 ? ((status.rss_kib / 1024).toFixed(1) + ' МиБ') : '—']),
+					el('div', { class: 'sg-kpi-val' }, [status.rss_kib > 0 ? ((status.rss_kib / 1024).toFixed(1) + ' МиБ') : '—']),
 					el('div', { class: 'sg-kpi-sub sg-num' }, ['Go heap: ' + (t.memory_bytes ? sgFmt.formatBytes(t.memory_bytes) : '—')])
 				]),
-				el('div', { class: 'sg-card' }, [
+				el('div', { class: 'sg-stat' }, [
 					el('div', { class: 'sg-kpi-label' }, ['Маршрутизация']),
-					el('div', { class: 'sg-kpi-val' }, [
-						(status.route_final && status.route_direct && status.route_final !== status.route_direct)
-							? 'ВСЁ ЧЕРЕЗ ПРОКСИ'
-							: (status.mode ? status.mode.toUpperCase() : '—')
+					el('div', { class: 'sg-kpi-val is-compact' }, [
+						isGlobal ? 'Всё через прокси' : (status.mode ? ('Режим ' + status.mode) : '—')
 					]),
-					el('div', { class: 'sg-kpi-sub sg-num', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-						el('span', {}, ['Групп: ' + groups.length + ' · Прокси-узлов: ' + totalNodes]),
+					el('div', { class: 'sg-kpi-sub' }, [
+						el('span', { class: 'sg-num' }, ['Групп: ' + groups.length + ', узлов: ' + totalNodes]),
 						el('button', {
 							type: 'button',
-							class: 'sg-btn sg-btn-sm ' + ((status.route_final && status.route_direct && status.route_final !== status.route_direct) ? 'sg-btn-warn' : ''),
+							class: 'sg-kpi-action',
 							click: function() { ctx.toggleGlobalMode(); }
-						}, [(status.route_final && status.route_direct && status.route_final !== status.route_direct) ? 'Переключить: По спискам' : 'Включить: Всё через прокси'])
+						}, [isGlobal ? 'Переключить по спискам' : 'Включить всё через прокси'])
 					])
 				])
 			]);
 
-			var chartCard = el('div', { class: 'sg-card', style: 'margin-bottom:14px;' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Монитор скорости (последние замеры)']),
-					el('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
+			var chartCard = el('section', { class: 'sg-panel sg-section-gap' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Скорость трафика']),
+					el('div', { style: 'display:flex;align-items:center;gap:16px;flex-wrap:wrap;' }, [
 						el('div', { class: 'sg-chart-legend' }, [
-							el('span', {}, [el('span', { class: 'sg-legend-dot', style: 'background:#10b981;' }), 'Скачивание']),
-							el('span', {}, [el('span', { class: 'sg-legend-dot', style: 'background:#6366f1;' }), 'Отдача'])
+							el('span', { class: 'sg-legend-item' }, [el('span', { class: 'sg-legend-dot', style: 'background:var(--sg-series-1);' }), 'Скачивание']),
+							el('span', { class: 'sg-legend-item' }, [el('span', { class: 'sg-legend-dot', style: 'background:var(--sg-series-2);' }), 'Отдача'])
 						]),
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm',
+							type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
 							click: function() { ctx.showTab('metrics'); }
-						}, ['Все метрики →'])
+						}, ['Все метрики', sgIcons.svgIcon('chevronRight', 13)])
 					])
 				]),
 				sgCharts.renderAreaChart({
 					id: 'ov-speed',
+					label: 'Монитор скорости трафика',
 					samples: speed.samples.length ? speed.samples : [{ ts: Date.now(), rx: 0, tx: 0 }],
-					height: 155,
+					height: 165,
 					minCeil: 1024,
 					formatY: sgFmt.formatSpeed,
 					series: [
-						{ key: 'rx', label: '↓ Скачивание', color: '#10b981' },
-						{ key: 'tx', label: '↑ Отдача', color: '#6366f1' }
+						{ key: 'rx', label: 'Скачивание', color: 'var(--sg-series-1)' },
+						{ key: 'tx', label: 'Отдача', color: 'var(--sg-series-2)' }
 					]
 				})
 			]);
@@ -97,9 +101,12 @@ return baseclass.extend({
 			var qInput = el('input', {
 				type: 'text', class: 'sg-input sg-grow sg-mono', value: quickTarget,
 				'data-sg-focus': 'ov-ping',
-				placeholder: 'Хост или IP (1.1.1.1, youtube.com)',
+				'aria-label': 'Адрес для быстрого пинга',
+				placeholder: '1.1.1.1 или youtube.com',
 				input: function(ev) { quickTarget = ev.target.value; }
 			});
+			qInput.addEventListener('keydown', function(ev) { if (ev.key === 'Enter') runQuickPing(); });
+
 			var runQuickPing = async function(target) {
 				if (target) quickTarget = target;
 				var tgt = quickTarget.trim();
@@ -111,13 +118,39 @@ return baseclass.extend({
 				finally { quickPingBusy = false; render(); }
 			};
 
-			var quickCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Быстрый пинг с роутера']),
+			var groupsCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Прокси-группы']),
 					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-sm',
+						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
+						click: function() { ctx.showTab('proxies'); }
+					}, ['Все узлы', sgIcons.svgIcon('chevronRight', 13)])
+				]),
+				groups.length ? el('div', { class: 'sg-group-rows' }, groups.map(function(g) {
+					var curDelay = localDelays.get(g.now) ?? status.delays?.[g.now];
+					return el('button', {
+						type: 'button',
+						class: 'sg-group-row',
+						click: function() { ctx.selectGroup(g.name); ctx.showTab('proxies'); }
+					}, [
+						el('div', { style: 'min-width:0;' }, [
+							el('div', { class: 'sg-group-row-name' }, [sgFmt.displayName(g.name)]),
+							el('div', { class: 'sg-group-row-now' }, [g.now ? sgFmt.displayName(g.now) : 'Не выбран'])
+						]),
+						el('span', { class: 'sg-lat-btn ' + sgFmt.latencyClass(curDelay) }, [
+							sgFmt.latencyText(curDelay, false)
+						])
+					]);
+				})) : el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Нет активных прокси-групп. Запустите службу или загрузите подписку.'])
+			]);
+
+			var quickCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Быстрый пинг']),
+					el('button', {
+						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
 						click: function() { ctx.showTab('diagnostics'); }
-					}, ['Расширенный пинг →'])
+					}, ['Диагностика', sgIcons.svgIcon('chevronRight', 13)])
 				]),
 				el('div', { class: 'sg-toolbar' }, [
 					qInput,
@@ -125,14 +158,14 @@ return baseclass.extend({
 						type: 'button', class: 'sg-btn sg-btn-primary',
 						disabled: quickPingBusy,
 						click: function() { runQuickPing(); }
-					}, [sgIcons.svgIcon('ping', 14), quickPingBusy ? '…' : 'ICMP Ping'])
+					}, [sgIcons.svgIcon('ping', 14), quickPingBusy ? 'Замер…' : 'Пинг'])
 				]),
-				el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;' }, ['1.1.1.1', '8.8.8.8', 'youtube.com', 'github.com'].map(function(p) {
-					return el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: function() { runQuickPing(p); } }, [p]);
+				el('div', { class: 'sg-chip-row' }, ['1.1.1.1', '8.8.8.8', 'youtube.com', 'github.com'].map(function(p) {
+					return el('button', { type: 'button', class: 'sg-cat-pill', click: function() { runQuickPing(p); } }, [p]);
 				})),
 				quickPingRes ? (quickPingRes.error
 					? el('span', { class: 'sg-pill sg-pill-bad' }, [quickPingRes.error])
-					: el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;' }, [
+					: el('div', { class: 'sg-inline-meta', style: 'margin-top:4px;' }, [
 						el('span', { class: 'sg-pill ' + (quickPingRes.ok ? 'sg-pill-ok' : 'sg-pill-bad') }, [
 							quickPingRes.target + ': ' + (quickPingRes.ok ? (Number(quickPingRes.avg_ms).toFixed(1) + ' мс') : 'Таймаут')
 						]),
@@ -140,32 +173,11 @@ return baseclass.extend({
 					])) : null
 			].filter(Boolean));
 
-			var groupsCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Активные прокси-группы']),
-					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-sm',
-						click: function() { ctx.showTab('proxies'); }
-					}, ['Все узлы →'])
-				]),
-				groups.length ? el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, groups.map(function(g) {
-					var curDelay = localDelays.get(g.now) ?? status.delays?.[g.now];
-					return el('div', {
-						style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--sg-border);background:var(--sg-card-2);cursor:pointer;',
-						click: function() { ctx.selectGroup(g.name); ctx.showTab('proxies'); }
-					}, [
-						el('div', {}, [
-							el('div', { style: 'font-weight:600;' }, [sgFmt.displayName(g.name)]),
-							el('div', { class: 'sg-muted', style: 'font-size:0.8rem;' }, [g.now ? sgFmt.displayName(g.now) : 'Не выбран'])
-						]),
-						el('span', { class: 'sg-lat-btn sg-num ' + sgFmt.latencyClass(curDelay) }, [
-							sgFmt.latencyText(curDelay, false)
-						])
-					]);
-				})) : el('p', { class: 'sg-muted', style: 'margin:0;' }, ['Нет активных прокси-групп. Запустите службу или загрузите подписку.'])
+			sgDom.replacePreservingFocus(wrap, [
+				ribbon,
+				chartCard,
+				el('div', { class: 'sg-grid-asym' }, [groupsCard, quickCard])
 			]);
-
-			sgDom.replacePreservingFocus(wrap, [kpiGrid, chartCard, el('div', { class: 'sg-grid-2' }, [quickCard, groupsCard])]);
 		}
 
 		return {

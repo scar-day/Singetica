@@ -107,27 +107,29 @@ return baseclass.extend({
 
 			var tInput = el('input', {
 				type: 'text', class: 'sg-input sg-grow sg-mono',
-				placeholder: 'Домен или IP (напр. 1.1.1.1, youtube.com, 192.168.1.218)',
+				'data-sg-focus': 'diag-ping-target',
+				'aria-label': 'Адрес для ICMP Ping',
+				placeholder: '1.1.1.1 или youtube.com',
 				value: pingTarget,
 				input: function(ev) { pingTarget = ev.target.value; }
 			});
 			tInput.addEventListener('keydown', function(ev) { if (ev.key === 'Enter') doPing(); });
 
-			var cSel = el('select', { class: 'sg-select' }, [1, 3, 5].map(function(n) {
+			var cSel = el('select', { class: 'sg-select', 'aria-label': 'Количество пакетов' }, [1, 3, 5].map(function(n) {
 				return el('option', { value: n, selected: pingCount === n }, [n + ' пак.']);
 			}));
 			cSel.addEventListener('change', function() { pingCount = Number(cSel.value); });
 
-			var wSel = el('select', { class: 'sg-select' }, [1, 2, 3, 5].map(function(n) {
-				return el('option', { value: n, selected: pingTimeout === n }, ['Таймаут ' + n + 'с']);
+			var wSel = el('select', { class: 'sg-select', 'aria-label': 'Таймаут пинга' }, [1, 2, 3, 5].map(function(n) {
+				return el('option', { value: n, selected: pingTimeout === n }, ['Таймаут ' + n + ' с']);
 			}));
 			wSel.addEventListener('change', function() { pingTimeout = Number(wSel.value); });
 
 			var presets = ['1.1.1.1', '8.8.8.8', 'github.com', 'youtube.com'].map(function(p) {
-				return el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: function() { doPing(p); } }, [p]);
+				return el('button', { type: 'button', class: 'sg-cat-pill', click: function() { doPing(p); } }, [p]);
 			}).concat(lanHosts.map(function(h) {
 				return el('button', {
-					type: 'button', class: 'sg-btn sg-btn-sm',
+					type: 'button', class: 'sg-cat-pill',
 					click: function() { doPing(h.ip); }
 				}, [h.hostname ? (h.hostname + ' (' + h.ip + ')') : h.ip]);
 			}));
@@ -138,8 +140,8 @@ return baseclass.extend({
 					pingResultNode = el('div', { class: 'sg-pill sg-pill-bad' }, [pingResult.error]);
 				}
 				else {
-					pingResultNode = el('div', { style: 'margin-top:10px;' }, [
-						el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;' }, [
+					pingResultNode = el('div', { style: 'margin-top:var(--sg-sp-sm);' }, [
+						el('div', { class: 'sg-inline-meta', style: 'margin-bottom:var(--sg-sp-xs);gap:6px;' }, [
 							el('span', { class: 'sg-pill ' + (pingResult.ok ? 'sg-pill-ok' : 'sg-pill-bad') }, [
 								pingResult.ok ? 'Доступен' : 'Недоступен'
 							]),
@@ -149,7 +151,7 @@ return baseclass.extend({
 								'min/avg/max: ' + Number(pingResult.min_ms).toFixed(1) + ' / ' + Number(pingResult.avg_ms).toFixed(1) + ' / ' + Number(pingResult.max_ms).toFixed(1) + ' мс'
 							]) : null
 						].filter(Boolean)),
-						pingResult.replies?.length ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;' }, pingResult.replies.map(function(r) {
+						pingResult.replies?.length ? el('div', { class: 'sg-chip-row' }, pingResult.replies.map(function(r) {
 							return el('span', { class: 'sg-tag sg-num' }, ['seq=' + r.seq + ' ttl=' + r.ttl + ' ' + Number(r.time_ms).toFixed(1) + ' мс']);
 						})) : null,
 						pingResult.raw ? el('pre', { class: 'sg-logs', style: 'max-height:140px;' }, [pingResult.raw]) : null
@@ -157,27 +159,29 @@ return baseclass.extend({
 				}
 			}
 
-			var pingCard = el('div', { class: 'sg-card', style: 'margin-bottom:14px;' }, [
-				el('div', { class: 'sg-card-title' }, [el('span', {}, ['ICMP Ping с роутера'])]),
-				el('div', { class: 'sg-toolbar' }, [
-					tInput, cSel, wSel,
+			var pingCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['ICMP Ping с роутера'])]),
+				el('div', { class: 'sg-toolbar', style: 'flex-wrap:nowrap;' }, [
+					tInput,
 					el('button', {
 						type: 'button', class: 'sg-btn sg-btn-primary',
 						disabled: pingBusy,
 						click: function() { doPing(); }
 					}, [sgIcons.svgIcon('ping', 14), pingBusy ? 'Пингую…' : 'Пинговать'])
 				]),
-				el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;' }, presets),
+				el('div', { class: 'sg-toolbar' }, [cSel, wSel]),
+				el('div', { class: 'sg-chip-row' }, presets),
 				pingResultNode
 			].filter(Boolean));
 
-			var gSel = el('select', { class: 'sg-select' }, groups.map(function(g) {
+			var gSel = el('select', { class: 'sg-select', 'aria-label': 'Группа для замера' }, groups.map(function(g) {
 				return el('option', { value: g.name, selected: g.name === benchGroup }, [sgFmt.displayName(g.name)]);
 			}));
 			gSel.addEventListener('change', function() { benchGroup = gSel.value; });
 
 			var uSel = el('input', {
 				type: 'text', class: 'sg-input sg-grow sg-mono', value: benchUrl,
+				'aria-label': 'URL для HTTP-замера',
 				input: function(ev) { benchUrl = ev.target.value; }
 			});
 
@@ -186,32 +190,35 @@ return baseclass.extend({
 			});
 			var maxDelay = sortedBench.reduce(function(m, x) { return x.delay > m ? x.delay : m; }, 100);
 
-			var benchCard = el('div', { class: 'sg-card', style: 'margin-bottom:14px;' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Бенчмарк прокси-группы (HTTP Delay)']),
-					benchRun ? el('span', { class: 'sg-muted sg-num' }, [benchRun.done + ' / ' + benchRun.total]) : null
+			var benchCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Бенчмарк прокси-группы']),
+					benchRun ? el('span', { class: 'sg-muted sg-num', style: 'font-size:var(--sg-text-xs);' }, [benchRun.done + ' / ' + benchRun.total]) : null
 				].filter(Boolean)),
+				el('div', { class: 'sg-toolbar', style: 'flex-wrap:nowrap;' }, [
+					uSel
+				]),
 				el('div', { class: 'sg-toolbar' }, [
-					gSel, uSel,
+					gSel,
 					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-primary',
+						type: 'button', class: 'sg-btn',
 						disabled: benchBusy || !groups.length,
 						click: runGroupBench
-					}, [benchBusy ? 'Замер…' : 'Замерить группу']),
+					}, [sgIcons.svgIcon('zap', 14), benchBusy ? 'Замер…' : 'Замерить группу']),
 					benchRun ? el('button', {
 						type: 'button', class: 'sg-btn sg-btn-danger',
 						click: function() { if (benchRun) benchRun.cancelled = true; }
 					}, ['Отменить']) : null
 				].filter(Boolean)),
 				sortedBench.length ? el('div', {}, sortedBench.map(function(item) {
-					var pct = item.delay > 0 ? Math.max(6, Math.min(100, Math.round((item.delay / maxDelay) * 100))) : 100;
-					var barColor = item.delay === 0 ? 'var(--sg-danger)' : (item.delay < 150 ? '#10b981' : (item.delay < 400 ? '#f59e0b' : '#ef4444'));
+					var ratio = item.delay > 0 ? Math.max(0.05, Math.min(1, item.delay / maxDelay)) : 1;
+					var barColor = item.delay === 0 ? 'var(--sg-danger)' : (item.delay < 150 ? 'var(--sg-ok)' : (item.delay < 400 ? 'var(--sg-warn)' : 'var(--sg-danger)'));
 					return el('div', { class: 'sg-bar-row' }, [
-						el('div', { style: 'overflow-wrap:anywhere;font-weight:500;' }, [sgFmt.displayName(item.node)]),
+						el('div', { style: 'overflow-wrap:break-word;font-weight:500;font-size:var(--sg-text-sm);' }, [sgFmt.displayName(item.node)]),
 						el('div', { class: 'sg-bar-track' }, [
-							el('div', { class: 'sg-bar-fill', style: 'width:' + pct + '%;background:' + barColor + ';' })
+							el('div', { class: 'sg-bar-fill', style: 'transform:scaleX(' + ratio.toFixed(3) + ');background:' + barColor + ';' })
 						]),
-						el('div', { class: 'sg-num', style: 'text-align:right;font-weight:600;' }, [
+						el('div', { class: 'sg-num', style: 'text-align:right;font-weight:600;font-size:var(--sg-text-xs);' }, [
 							item.delay > 0 ? (item.delay + ' мс') : 'Таймаут'
 						]),
 						el('button', {
@@ -226,17 +233,18 @@ return baseclass.extend({
 							}
 						}, ['Выбрать'])
 					]);
-				})) : el('p', { class: 'sg-muted', style: 'margin:0;' }, ['Выберите группу и нажмите «Замерить группу», чтобы сравнить задержку всех узлов.'])
+				})) : el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Выберите группу и нажмите «Замерить группу», чтобы сравнить задержку узлов.'])
 			]);
 
-			var lvlSel = el('select', { class: 'sg-select' }, ['ALL', 'ERROR', 'WARN', 'INFO'].map(function(l) {
+			var lvlSel = el('select', { class: 'sg-select', 'aria-label': 'Уровень логов' }, ['ALL', 'ERROR', 'WARN', 'INFO'].map(function(l) {
 				return el('option', { value: l, selected: logsLevel === l }, [l === 'ALL' ? 'Все уровни' : l]);
 			}));
 			lvlSel.addEventListener('change', function() { logsLevel = lvlSel.value; render(); });
 
 			var lsInput = el('input', {
-				type: 'search', class: 'sg-input sg-grow', placeholder: 'Поиск по журналу...',
+				type: 'search', class: 'sg-input sg-grow', placeholder: 'Поиск по журналу…',
 				'data-sg-focus': 'diag-logs-search',
+				'aria-label': 'Поиск по журналу',
 				value: logsSearch,
 				input: function(ev) { logsSearch = ev.target.value; render(); }
 			});
@@ -249,9 +257,9 @@ return baseclass.extend({
 				return true;
 			});
 
-			var logsCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Журнал sing-box (logread)']),
+			var logsCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Журнал sing-box (logread)']),
 					el('button', {
 						type: 'button', class: 'sg-btn sg-btn-sm',
 						disabled: logsBusy,
@@ -259,12 +267,15 @@ return baseclass.extend({
 					}, [sgIcons.svgIcon('refresh', 13), logsBusy ? 'Чтение…' : 'Обновить логи'])
 				]),
 				el('div', { class: 'sg-toolbar' }, [lvlSel, lsInput]),
-				el('div', { class: 'sg-logs sg-mono' }, [
+				el('div', { class: 'sg-logs' }, [
 					filteredLogs.length ? filteredLogs.join('\n') : 'Нет записей (нажмите «Обновить логи»).'
 				])
 			]);
 
-			sgDom.replacePreservingFocus(wrap, [pingCard, benchCard, logsCard]);
+			sgDom.replacePreservingFocus(wrap, [
+				el('div', { class: 'sg-grid-2' }, [pingCard, benchCard]),
+				logsCard
+			]);
 		}
 
 		render();

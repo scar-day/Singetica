@@ -22,8 +22,98 @@ return baseclass.extend({
 		var localDelays = new Map();
 		var delayRun = null;
 		var selectBusy = false;
+		var subModalBusy = false;
 		var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
 		var wrap = el('div');
+
+		function detectSubGroup(profile) {
+			var outbounds = profile?.outbounds || [];
+			var found = outbounds.find(function(o) {
+				return o && o.type === 'selector' && Array.isArray(o.outbounds) &&
+					o.outbounds.some(function(tag) { return typeof tag === 'string' && tag.indexOf('sub:') === 0; });
+			});
+			return found ? found.tag : 'sub-selection';
+		}
+
+		async function openUpdateSubscriptionModal(activeGroupName) {
+			if (subModalBusy) return;
+			subModalBusy = true;
+			try {
+				var res = sgRpc.checked(await sgRpc.calls.profile());
+				var prof = JSON.parse(res.config || '{}');
+				var defaultGroup = detectSubGroup(prof);
+				var currentUrl = res.subscription || '';
+				var urlVisible = false;
+
+				var urlIn = el('input', {
+					type: 'password', class: 'sg-input sg-grow sg-mono',
+					autocomplete: 'off', spellcheck: 'false',
+					'aria-label': 'URL подписки',
+					placeholder: 'https://…',
+					value: currentUrl
+				});
+				var eyeBtn = el('button', {
+					type: 'button', class: 'sg-btn sg-btn-icon sg-proxy-view-btn',
+					title: 'Показать или скрыть ссылку',
+					'aria-label': 'Показать или скрыть ссылку',
+					click: function() {
+						urlVisible = !urlVisible;
+						urlIn.type = urlVisible ? 'text' : 'password';
+						eyeBtn.replaceChildren(sgIcons.svgIcon(urlVisible ? 'eyeOff' : 'eye', 16));
+					}
+				}, [sgIcons.svgIcon('eye', 16)]);
+				var groupIn = el('input', {
+					type: 'text', class: 'sg-input sg-mono',
+					'aria-label': 'Группа подписки',
+					placeholder: 'sub-selection',
+					value: defaultGroup
+				});
+
+				var hint = activeGroupName && activeGroupName !== defaultGroup
+					? el('p', { class: 'sg-muted', style: 'margin:0 0 var(--sg-sp-sm);font-size:var(--sg-text-xs);' }, [
+						'Серверы из подписки обновляются в группе «' + defaultGroup + '» (или укажите другую selector-группу). Вручную добавленные узлы сохраняются.'
+					])
+					: el('p', { class: 'sg-muted', style: 'margin:0 0 var(--sg-sp-sm);font-size:var(--sg-text-xs);' }, [
+						'Оставьте текущую ссылку для повторной загрузки серверов или вставьте новую. Вручную добавленные узлы сохраняются.'
+					]);
+
+				sgDom.showModal('Обновить ссылку подписки', [
+					hint,
+					el('div', { class: 'sg-field' }, [
+						el('label', {}, ['URL подписки']),
+						el('div', { class: 'sg-toolbar', style: 'margin-bottom:0;flex-wrap:nowrap;' }, [urlIn, eyeBtn])
+					]),
+					el('div', { class: 'sg-field' }, [
+						el('label', {}, ['Целевая группа (selector)']),
+						groupIn
+					])
+				], async function(apply) {
+					var targetUrl = urlIn.value.trim();
+					var targetGroup = groupIn.value.trim() || 'sub-selection';
+					var out = sgRpc.checked(await sgRpc.calls.subscribe(targetUrl, targetGroup));
+					await ctx.reloadProfile();
+					if (apply) {
+						sgRpc.checked(await sgRpc.calls.service('restart'));
+						await new Promise(function(resolve) { setTimeout(resolve, 600); });
+					}
+					await ctx.refreshStatus();
+					selectedGroupName = out.group || targetGroup;
+					render();
+					sgDom.notice(
+						'Обновлено серверов: ' + out.imported +
+						(out.skipped ? (' (пропущено ' + out.skipped + ')') : '') +
+						' в группе «' + (out.group || targetGroup) + '».' +
+						(apply ? ' Ядро перезапущено.' : ' Нажмите «Применить» вверху для запуска.')
+					);
+				});
+			}
+			catch (err) {
+				sgDom.notice(err.message, 'error');
+			}
+			finally {
+				subModalBusy = false;
+			}
+		}
 
 		function getTestUrl() {
 			return testUrlPreset === 'custom'
@@ -69,7 +159,7 @@ return baseclass.extend({
 			var status = ctx.getStatus();
 			var groups = status.groups || [];
 			if (!groups.length) {
-				wrap.replaceChildren(el('div', { class: 'sg-card sg-muted' }, [
+				wrap.replaceChildren(el('div', { class: 'sg-empty' }, [
 					status.running ? (status.api_error || 'В профиле нет групп выбора.') : 'Запустите службу sing-box для выбора и замера серверов.'
 				]));
 				return;
@@ -77,11 +167,11 @@ return baseclass.extend({
 			var activeGroup = groups.find(function(g) { return g.name === selectedGroupName; }) || groups[0];
 			selectedGroupName = activeGroup.name;
 
-			var urlSel = el('select', { class: 'sg-select' }, [
+			var urlSel = el('select', { class: 'sg-select', 'aria-label': 'URL проверки задержки' }, [
 				['https://cp.cloudflare.com/generate_204', 'Cloudflare 204'],
 				['https://www.gstatic.com/generate_204', 'Google gstatic'],
 				['https://github.com', 'GitHub'],
-				['custom', 'Свой URL...']
+				['custom', 'Свой URL…']
 			].map(function(o) {
 				return el('option', { value: o[0], selected: testUrlPreset === o[0] }, [o[1]]);
 			}));
@@ -90,23 +180,25 @@ return baseclass.extend({
 			var customUrlIn = el('input', {
 				type: 'text', class: 'sg-input sg-mono',
 				'data-sg-focus': 'px-custom-url',
+				'aria-label': 'Пользовательский URL проверки',
 				placeholder: 'https://...', value: customTestUrl, hidden: testUrlPreset !== 'custom',
 				input: function(ev) { customTestUrl = ev.target.value; }
 			});
 
-			var timeoutSel = el('select', { class: 'sg-select' }, [2000, 4000, 6000].map(function(ms) {
-				return el('option', { value: ms, selected: testTimeout === ms }, [(ms / 1000) + 'с']);
+			var timeoutSel = el('select', { class: 'sg-select', 'aria-label': 'Таймаут проверки' }, [2000, 4000, 6000].map(function(ms) {
+				return el('option', { value: ms, selected: testTimeout === ms }, [(ms / 1000) + ' с']);
 			}));
 			timeoutSel.addEventListener('change', function() { testTimeout = Number(timeoutSel.value); });
 
 			var searchIn = el('input', {
-				type: 'search', class: 'sg-input sg-grow', placeholder: 'Поиск узла...',
+				type: 'search', class: 'sg-input', placeholder: 'Поиск узла…',
 				'data-sg-focus': 'px-search',
+				'aria-label': 'Поиск узла',
 				value: proxySearch,
 				input: function(ev) { proxySearch = ev.target.value; render(); }
 			});
 
-			var sortSel = el('select', { class: 'sg-select' }, [
+			var sortSel = el('select', { class: 'sg-select', 'aria-label': 'Сортировка узлов' }, [
 				el('option', { value: 'profile', selected: proxySort === 'profile' }, ['Порядок профиля']),
 				el('option', { value: 'delay', selected: proxySort === 'delay' }, ['По задержке']),
 				el('option', { value: 'name', selected: proxySort === 'name' }, ['По имени'])
@@ -119,9 +211,11 @@ return baseclass.extend({
 			}, [hideTimeouts ? 'Показать все' : 'Скрыть таймауты']);
 
 			var viewBtn = el('button', {
-				type: 'button', class: 'sg-btn',
+				type: 'button', class: 'sg-btn sg-btn-icon sg-proxy-view-btn',
+				title: listMode ? 'Сетка' : 'Список',
+				'aria-label': listMode ? 'Переключить на сетку' : 'Переключить на список',
 				click: function() { listMode = !listMode; render(); }
-			}, [listMode ? 'Сетка' : 'Список']);
+			}, [sgIcons.svgIcon(listMode ? 'grid' : 'list', 16)]);
 
 			var addProxyBtn = el('button', {
 				type: 'button', class: 'sg-btn sg-btn-primary',
@@ -134,12 +228,18 @@ return baseclass.extend({
 				click: function() { measureNodes(activeGroup.name, activeGroup.all); }
 			}, [sgIcons.svgIcon('ping', 14), delayRun ? ('Замер ' + delayRun.done + '/' + delayRun.total) : 'Пинг группы']);
 
+			var updateSubBtn = el('button', {
+				type: 'button', class: 'sg-btn',
+				disabled: subModalBusy,
+				click: function() { openUpdateSubscriptionModal(activeGroup.name); }
+			}, [sgIcons.svgIcon('sync', 14), 'Обновить ссылку']);
+
 			var cancelBtn = delayRun ? el('button', {
 				type: 'button', class: 'sg-btn sg-btn-danger',
 				click: function() { if (delayRun) delayRun.cancelled = true; }
 			}, ['Отменить']) : null;
 
-			var groupsCard = el('div', { class: 'sg-card', style: 'padding:10px;' }, [
+			var groupsCard = el('section', { class: 'sg-panel', style: 'padding:var(--sg-sp-sm);' }, [
 				el('div', { class: 'sg-group-list' }, groups.map(function(g) {
 					return el('button', {
 						type: 'button',
@@ -156,8 +256,9 @@ return baseclass.extend({
 				}))
 			]);
 
-			var controlsCard = el('div', { class: 'sg-card sg-proxy-controls', style: 'padding:10px;' }, [
+			var controlsCard = el('section', { class: 'sg-panel sg-proxy-controls', style: 'padding:var(--sg-sp-sm);' }, [
 				addProxyBtn,
+				updateSubBtn,
 				pingGroupBtn,
 				cancelBtn,
 				searchIn,
@@ -188,10 +289,12 @@ return baseclass.extend({
 				});
 
 			var isSelector = activeGroup.type === 'Selector';
-			var nodesPanel = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, [sgFmt.displayName(activeGroup.name) + ' · ' + names.length + ' из ' + activeGroup.all.length]),
-					el('span', { class: 'sg-muted', style: 'font-size:0.8rem;' }, [
+			var nodesPanel = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, [
+						sgFmt.displayName(activeGroup.name) + ' (' + names.length + ' из ' + activeGroup.all.length + ')'
+					]),
+					el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, [
 						(isSelector ? 'Активный: ' : 'Авто: ') + (activeGroup.now ? sgFmt.displayName(activeGroup.now) : '—')
 					])
 				]),
@@ -203,7 +306,7 @@ return baseclass.extend({
 
 					var latBtn = el('button', {
 						type: 'button',
-						class: 'sg-lat-btn sg-num ' + sgFmt.latencyClass(d),
+						class: 'sg-lat-btn ' + sgFmt.latencyClass(d),
 						disabled: !!delayRun,
 						click: function(ev) {
 							ev.stopPropagation();
@@ -214,6 +317,15 @@ return baseclass.extend({
 					return el('div', {
 						class: 'sg-node-card' + (isSelected ? ' active' : ''),
 						title: name,
+						role: isSelector ? 'button' : null,
+						tabindex: isSelector ? '0' : null,
+						'aria-pressed': isSelector ? String(isSelected) : null,
+						keydown: function(ev) {
+							if (isSelector && (ev.key === 'Enter' || ev.key === ' ')) {
+								ev.preventDefault();
+								ev.currentTarget.click();
+							}
+						},
 						click: async function() {
 							if (!isSelector || isSelected || selectBusy) return;
 							selectBusy = true;
@@ -234,7 +346,7 @@ return baseclass.extend({
 							latBtn
 						])
 					]);
-				})) : el('p', { class: 'sg-muted', style: 'margin:0;' }, ['Нет узлов, подходящих под фильтр.'])
+				})) : el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Нет узлов, подходящих под фильтр.'])
 			]);
 
 			sgDom.replacePreservingFocus(wrap, [el('div', { class: 'sg-proxy-layout' }, [sidebar, nodesPanel])]);

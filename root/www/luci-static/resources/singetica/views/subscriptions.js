@@ -16,13 +16,28 @@ return baseclass.extend({
 		var loadedConfig = '';
 		var loadedSub = '';
 		var loadedMasquerade = null;
+		var masqOpen = false;
+		var subUrlVisible = false;
 
 		var subUrlInput = el('input', {
-			type: 'password', class: 'sg-input sg-grow', autocomplete: 'off',
-			placeholder: 'https://...', spellcheck: 'false'
+			type: 'password', class: 'sg-input sg-grow sg-mono', autocomplete: 'off',
+			'aria-label': 'URL подписки',
+			placeholder: 'https://…', spellcheck: 'false'
 		});
+		var subUrlEyeBtn = el('button', {
+			type: 'button', class: 'sg-btn sg-btn-icon sg-proxy-view-btn',
+			title: 'Показать или скрыть ссылку',
+			'aria-label': 'Показать или скрыть ссылку',
+			click: function() {
+				subUrlVisible = !subUrlVisible;
+				subUrlInput.type = subUrlVisible ? 'text' : 'password';
+				subUrlEyeBtn.replaceChildren(sgIcons.svgIcon(subUrlVisible ? 'eyeOff' : 'eye', 16));
+			}
+		}, [sgIcons.svgIcon('eye', 16)]);
+		var applyAfterCb = el('input', { type: 'checkbox', checked: true });
 		var subGroupInput = el('input', {
 			type: 'text', class: 'sg-input', style: 'width:190px;',
+			'aria-label': 'Имя группы',
 			placeholder: 'Группа (sub-selection)', value: 'sub-selection'
 		});
 		var jsonArea = el('textarea', {
@@ -47,14 +62,26 @@ return baseclass.extend({
 		var masqOsIn = el('input', { type: 'text', class: 'sg-input sg-mono', placeholder: 'x-device-os (Android/iOS/Windows)' });
 		var masqVerIn = el('input', { type: 'text', class: 'sg-input sg-mono', placeholder: 'x-ver-os (14/18.2/11)' });
 		var masqModelIn = el('input', { type: 'text', class: 'sg-input sg-mono', placeholder: 'x-device-model' });
-		var masqDetailsBox = el('div', { hidden: true, style: 'margin-top:10px;padding-top:10px;border-top:1px solid var(--sg-border);' });
-		var subCheckBox = el('div', { style: 'margin-top:10px;', hidden: true });
+		var masqDetailsBox = el('div', { class: 'sg-disclosure', hidden: true });
+		var subCheckBox = el('div', { style: 'margin-top:var(--sg-sp-sm);', hidden: true });
+		var masqToggleBtn = el('button', { type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost' });
+
+		function syncMasqToggle() {
+			masqDetailsBox.hidden = !masqOpen;
+			masqToggleBtn.replaceChildren('UA и HWID', sgIcons.svgIcon(masqOpen ? 'chevronUp' : 'chevronDown', 13));
+		}
+
+		masqToggleBtn.addEventListener('click', function() {
+			masqOpen = !masqOpen;
+			syncMasqToggle();
+		});
 
 		masqPresetSel.addEventListener('change', function() {
 			var p = subPresets.SUB_PRESETS.find(function(x) { return x.id === masqPresetSel.value; });
 			if (!p) return;
 			if (p.id === 'custom') {
-				masqDetailsBox.hidden = false;
+				masqOpen = true;
+				syncMasqToggle();
 				return;
 			}
 			masqUaIn.value = p.ua;
@@ -110,7 +137,7 @@ return baseclass.extend({
 					el('div', { class: 'sg-field' }, [el('label', {}, ['x-ver-os']), masqVerIn]),
 					el('div', { class: 'sg-field' }, [el('label', {}, ['x-device-model']), masqModelIn])
 				]),
-				el('div', { style: 'margin-bottom:8px;' }, [
+				el('div', { style: 'margin-bottom:var(--sg-sp-xs);' }, [
 					el('label', { class: 'sg-check-pill' }, [masqHwidCb, 'Отправлять HWID-заголовки (x-hwid, x-device-os, x-ver-os, x-device-model)'])
 				]),
 				el('div', { class: 'sg-toolbar', style: 'margin-bottom:0;' }, [
@@ -121,11 +148,12 @@ return baseclass.extend({
 					}, ['Сгенерировать HWID'])
 				])
 			);
+			syncMasqToggle();
 
-			var subCard = el('div', { class: 'sg-card', style: 'margin-bottom:14px;' }, [
-				el('div', { class: 'sg-card-title' }, [el('span', {}, ['Импорт подписки'])]),
+			var subCard = el('section', { class: 'sg-panel sg-section-gap' }, [
+				el('div', { class: 'sg-panel-head' }, [el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Импорт и обновление подписки'])]),
 				el('div', { class: 'sg-toolbar' }, [
-					subUrlInput,
+					el('div', { style: 'display:flex;align-items:center;gap:var(--sg-sp-xs);flex:1 1 260px;min-width:0;' }, [subUrlInput, subUrlEyeBtn]),
 					subGroupInput,
 					el('button', {
 						type: 'button', class: 'sg-btn',
@@ -139,7 +167,7 @@ return baseclass.extend({
 								var res = sgRpc.checked(await sgRpc.calls.probeSubscription(u));
 								var badges = [
 									el('span', { class: 'sg-pill ' + (res.status >= 200 && res.status < 300 ? 'sg-pill-ok' : 'sg-pill-bad') }, [
-										'HTTP ' + res.status + (res.latency_ms != null ? (' · ' + res.latency_ms + ' мс') : '')
+										'HTTP ' + res.status + (res.latency_ms != null ? (', ' + res.latency_ms + ' мс') : '')
 									]),
 									res.size_bytes != null ? el('span', { class: 'sg-pill sg-num' }, [sgFmt.formatBytes(res.size_bytes)]) : null,
 									el('span', { class: 'sg-pill ' + (res.hosts_count > 0 ? 'sg-pill-ok' : 'sg-pill-warn') }, [
@@ -147,16 +175,16 @@ return baseclass.extend({
 									]),
 									res.userinfo ? el('span', { class: 'sg-pill sg-mono' }, [res.userinfo]) : null
 								].filter(Boolean);
-								var nodes = [el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;' }, badges)];
+								var nodes = [el('div', { class: 'sg-inline-meta', style: 'margin-bottom:var(--sg-sp-xs);gap:6px;' }, badges)];
 								if (res.hosts && res.hosts.length) {
-									nodes.push(el('div', { style: 'display:flex;flex-wrap:wrap;gap:5px;' }, res.hosts.map(function(h) {
+									nodes.push(el('div', { class: 'sg-inline-meta' }, res.hosts.map(function(h) {
 										return el('span', { class: 'sg-tag sg-mono', title: h.server + ':' + h.port }, [
-											sgFmt.displayName(h.tag) + ' (' + h.type + ' · ' + h.server + ')'
+											sgFmt.displayName(h.tag) + ' (' + h.type + ', ' + h.server + ')'
 										]);
 									})));
 								}
 								else {
-									nodes.push(el('p', { class: 'sg-muted', style: 'margin:0;font-size:0.8rem;' }, [
+									nodes.push(el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, [
 										res.parse_error || 'Список прокси не получен. Попробуйте выбрать другую маскировку клиента (Happ / INCY / Hiddify).'
 									]));
 								}
@@ -166,7 +194,7 @@ return baseclass.extend({
 								subCheckBox.replaceChildren(el('span', { class: 'sg-pill sg-pill-bad' }, [err.message]));
 							}
 						}
-					}, [sgIcons.svgIcon('ping', 14), 'Пинг / Проверить']),
+					}, [sgIcons.svgIcon('ping', 14), 'Проверить']),
 					el('button', {
 						type: 'button', class: 'sg-btn sg-btn-primary',
 						click: async function() {
@@ -176,44 +204,53 @@ return baseclass.extend({
 									throw new Error('Сначала сохраните несохранённые правки в JSON-редакторе');
 								await saveInlineMasquerade();
 								var res = sgRpc.checked(await sgRpc.calls.subscribe(subUrlInput.value.trim(), subGroupInput.value.trim()));
-								sgDom.notice('Загружено серверов: ' + res.imported + (res.skipped ? '. Пропущено: ' + res.skipped : '') + ' → ' + (res.group || 'sub-selection'));
 								await ctx.reloadProfile();
+								var restarted = false;
+								if (applyAfterCb.checked && ctx.getStatus().running) {
+									sgRpc.checked(await sgRpc.calls.service('restart'));
+									await new Promise(function(resolve) { setTimeout(resolve, 600); });
+									restarted = true;
+								}
 								await ctx.refreshStatus();
+								sgDom.notice(
+									'Загружено серверов: ' + res.imported +
+									(res.skipped ? '. Пропущено: ' + res.skipped : '') +
+									' (' + (res.group || 'sub-selection') + ')' +
+									(restarted ? '. Ядро перезапущено.' : '')
+								);
 							}
 							catch (err) { sgDom.notice(err.message, 'error'); }
 						}
-					}, ['Загрузить подписку'])
+					}, [sgIcons.svgIcon('sync', 14), 'Обновить подписку'])
 				]),
 				el('div', { class: 'sg-toolbar', style: 'margin-bottom:4px;' }, [
-					el('span', { class: 'sg-muted', style: 'font-size:0.82rem;' }, ['Маскировка под клиент:']),
+					el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, ['Маскировка под клиент:']),
 					masqPresetSel,
-					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-sm',
-						click: function() { masqDetailsBox.hidden = !masqDetailsBox.hidden; }
-					}, ['UA / HWID ▾'])
+					masqToggleBtn,
+					el('label', { class: 'sg-check-pill', style: 'margin-left:auto;' }, [applyAfterCb, 'Применить сразу'])
 				]),
 				masqDetailsBox,
 				subCheckBox,
-				el('p', { class: 'sg-muted', style: 'margin:6px 0 0;font-size:0.8rem;' }, [
-					'Поддерживаются VLESS, VMess, Trojan, Shadowsocks, Hysteria2 (plain/Base64) и JSON sing-box. Выбранный клиент (Happ, INCY и др.) и HWID-заголовки передаются при загрузке подписки.'
+				el('p', { class: 'sg-muted', style: 'margin-top:var(--sg-sp-xs);font-size:var(--sg-text-xs);' }, [
+					'Поддерживаются VLESS, VMess, Trojan, Shadowsocks, Hysteria2 (plain/Base64) и JSON sing-box. Выбранный клиент и HWID передаются при загрузке.'
 				])
 			]);
 
-			var jsonCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['JSON-профиль sing-box']),
-					el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+			var jsonCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['JSON-профиль sing-box']),
+					el('div', { class: 'sg-inline-meta', style: 'gap:6px;' }, [
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm',
+							type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
 							click: function() {
 								try {
 									jsonArea.value = JSON.stringify(JSON.parse(jsonArea.value), null, 2);
 								}
 								catch (e) { sgDom.notice('Ошибка синтаксиса JSON: ' + e.message, 'error'); }
 							}
-						}, ['Форматировать']),
+						}, [sgIcons.svgIcon('code', 13), 'Форматировать']),
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm',
+							type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
 							click: function() {
 								var blob = new Blob([jsonArea.value], { type: 'application/json' });
 								var a = document.createElement('a');
@@ -222,31 +259,31 @@ return baseclass.extend({
 								a.click();
 								URL.revokeObjectURL(a.href);
 							}
-						}, ['Скачать .json']),
+						}, [sgIcons.svgIcon('download', 13), 'Скачать .json']),
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm',
+							type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
 							click: function() { fileInput.click(); }
-						}, ['Загрузить файл']),
+						}, [sgIcons.svgIcon('upload', 13), 'Загрузить файл']),
 						fileInput
 					])
 				]),
-				el('p', { class: 'sg-muted', style: 'margin:0 0 8px;font-size:0.8rem;' }, [
+				el('p', { class: 'sg-muted', style: 'margin-bottom:var(--sg-sp-xs);font-size:var(--sg-text-xs);' }, [
 					'Перед сохранением выполняется проверка sing-box check. Крупные профили загружаются частями автоматически.'
 				]),
 				jsonArea,
-				el('div', { style: 'display:flex;gap:8px;margin-top:10px;justify-content:flex-end;' }, [
+				el('div', { style: 'display:flex;gap:8px;margin-top:var(--sg-sp-sm);justify-content:flex-end;' }, [
 					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-primary',
+						type: 'button', class: 'sg-btn',
 						click: async function() {
 							try {
 								await sgRpc.saveConfig(jsonArea.value);
-								sgDom.notice('Профиль проверен и сохранён. Нажмите «Применить профиль» для запуска.');
+								sgDom.notice('Профиль проверен и сохранён. Нажмите «Применить» вверху для запуска.');
 								await ctx.reloadProfile();
 								await ctx.refreshStatus();
 							}
 							catch (err) { sgDom.notice(err.message, 'error'); }
 						}
-					}, ['Проверить и сохранить'])
+					}, [sgIcons.svgIcon('check', 14), 'Проверить и сохранить'])
 				])
 			]);
 

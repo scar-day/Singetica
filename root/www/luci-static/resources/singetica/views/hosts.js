@@ -15,17 +15,17 @@ function el(tag, attrs, children) {
 
 function summarizeRule(rule) {
 	if (rule && rule.type === 'logical' && Array.isArray(rule.rules)) {
-		var lBadges = ['LOGICAL ' + String(rule.mode || 'and').toUpperCase()];
+		var lBadges = ['Logical ' + String(rule.mode || 'and')];
 		rule.rules.forEach(function(sub) {
 			if (!sub) return;
 			if (sub.ip_is_private)
 				lBadges.push(sub.invert ? 'Не приватные IP' : 'Приватные IP');
 			if (sub.rule_set?.length)
-				lBadges.push((sub.invert ? 'КРОМЕ наборов: ' : 'Наборы: ') + sub.rule_set.join(', '));
+				lBadges.push((sub.invert ? 'Кроме наборов: ' : 'Наборы: ') + sub.rule_set.join(', '));
 			if (sub.source_ip_cidr?.length)
 				lBadges.push('Источник: ' + sub.source_ip_cidr.join(', '));
 			if (sub.domain_suffix?.length)
-				lBadges.push((sub.invert ? 'КРОМЕ суффиксов: ' : 'Суффиксы: ') + sub.domain_suffix.join(', '));
+				lBadges.push((sub.invert ? 'Кроме суффиксов: ' : 'Суффиксы: ') + sub.domain_suffix.join(', '));
 		});
 		return lBadges;
 	}
@@ -43,7 +43,7 @@ function summarizeRule(rule) {
 	if (rule.network) badges.push(String(rule.network).toUpperCase());
 	if (rule.protocol) badges.push('Proto: ' + (Array.isArray(rule.protocol) ? rule.protocol.join(', ') : rule.protocol));
 	if (rule.query_type) badges.push('DNS: ' + (Array.isArray(rule.query_type) ? rule.query_type.join(', ') : rule.query_type));
-	if (rule.invert) badges.push('INVERT');
+	if (rule.invert) badges.push('Invert');
 	if (!badges.length && rule.inbound) badges.push('Inbound: ' + (Array.isArray(rule.inbound) ? rule.inbound.join(', ') : rule.inbound));
 	return badges;
 }
@@ -53,7 +53,7 @@ function formatRuleTarget(rule) {
 	if (rule.action === 'sniff') return { text: 'Sniff', cls: 'sg-pill-info' };
 	if (rule.action === 'hijack-dns') return { text: 'Hijack DNS', cls: 'sg-pill-info' };
 	if (rule.action === 'route-options') return { text: 'Route options', cls: 'sg-pill-warn' };
-	if (rule.outbound) return { text: '→ ' + sgFmt.displayName(rule.outbound), cls: 'sg-pill-ok' };
+	if (rule.outbound) return { text: sgFmt.displayName(rule.outbound), cls: 'sg-pill-ok' };
 	return { text: rule.action || 'route', cls: '' };
 }
 
@@ -90,7 +90,7 @@ return baseclass.extend({
 				sgDom.notice('Профиль сохранён и применён.');
 			}
 			else {
-				sgDom.notice('Профиль проверен и сохранён. Нажмите «Применить профиль» вверху, чтобы перезапустить ядро.');
+				sgDom.notice('Профиль проверен и сохранён. Нажмите «Применить» вверху, чтобы перезапустить ядро.');
 			}
 			await ctx.refreshStatus();
 			renderBody();
@@ -207,8 +207,9 @@ return baseclass.extend({
 
 			var toolbar = el('div', { class: 'sg-toolbar' }, [
 				el('input', {
-					type: 'search', class: 'sg-input sg-grow', placeholder: 'Поиск по имени, IP или MAC...',
+					type: 'search', class: 'sg-input sg-grow', placeholder: 'Поиск по имени, IP или MAC…',
 					'data-sg-focus': 'hosts-lan-search',
+					'aria-label': 'Поиск устройств LAN',
 					value: searchQuery,
 					input: function(ev) { searchQuery = ev.target.value; renderBody(); }
 				}),
@@ -216,7 +217,7 @@ return baseclass.extend({
 					type: 'button', class: 'sg-btn',
 					disabled: loadingHosts,
 					click: function() { fetchHosts(false); }
-				}, [sgIcons.svgIcon('refresh', 14), loadingHosts ? 'Сканирование...' : 'Обновить LAN']),
+				}, [sgIcons.svgIcon('refresh', 14), loadingHosts ? 'Сканирование…' : 'Обновить LAN']),
 				el('button', {
 					type: 'button', class: 'sg-btn sg-btn-primary',
 					click: function() { openLanHost(null, null); }
@@ -226,7 +227,7 @@ return baseclass.extend({
 			if (!items.length) {
 				return el('div', {}, [
 					toolbar,
-					el('div', { class: 'sg-card sg-muted' }, ['Устройства не найдены. Нажмите «Обновить LAN» или добавьте IP вручную.'])
+					el('div', { class: 'sg-empty' }, ['Устройства не найдены. Нажмите «Обновить LAN» или добавьте IP вручную.'])
 				]);
 			}
 
@@ -238,7 +239,7 @@ return baseclass.extend({
 					? el('span', { class: 'sg-pill' }, ['Общие правила'])
 					: (r.action === 'reject'
 						? el('span', { class: 'sg-pill sg-pill-bad' }, ['Блокировка'])
-						: el('span', { class: 'sg-pill sg-pill-ok' }, ['→ ' + sgFmt.displayName(r.outbound)]));
+						: el('span', { class: 'sg-pill sg-pill-ok' }, [sgFmt.displayName(r.outbound)]));
 
 				var pingBadge = null;
 				if (pingRes) {
@@ -254,31 +255,34 @@ return baseclass.extend({
 
 				var filtersInfo = r ? summarizeRule(r).filter(function(s) { return s.indexOf('Источник:') !== 0; }) : [];
 
-				return el('div', { class: 'sg-host-card' }, [
-					el('div', { class: 'sg-host-top' }, [
-						el('div', {}, [
-							el('div', { class: 'sg-host-name' }, [
-								el('span', { class: 'sg-dot ' + (h.online ? 'online' : 'offline'), title: h.state || '' }),
-								h.hostname || h.ip
+				return el('article', { class: 'sg-host-card' }, [
+					el('div', {}, [
+						el('div', { class: 'sg-host-top' }, [
+							el('div', { style: 'min-width:0;' }, [
+								el('div', { class: 'sg-host-name' }, [
+									el('span', { class: 'sg-dot ' + (h.online ? 'online' : 'offline'), title: h.state || (h.online ? 'В сети' : 'Не в сети') }),
+									el('span', {}, [h.hostname || h.ip])
+								]),
+								el('div', { class: 'sg-host-meta sg-mono' }, [
+									el('span', {}, [item.cidr]),
+									h.mac ? el('span', {}, [h.mac]) : null
+								].filter(Boolean))
 							]),
-							el('div', { class: 'sg-muted sg-mono', style: 'font-size:0.78rem;margin-top:2px;' }, [
-								item.cidr + (h.mac ? ' · ' + h.mac : '')
-							])
+							policyBadge
 						]),
-						policyBadge
-					]),
-					el('div', { class: 'sg-muted sg-num', style: 'font-size:0.78rem;display:flex;gap:10px;flex-wrap:wrap;' }, [
-						el('span', {}, ['Соединений: ' + (h.active_conns || 0)]),
-						el('span', {}, ['↓ ' + sgFmt.formatBytes(h.download) + '  ↑ ' + sgFmt.formatBytes(h.upload)]),
-						pingBadge
+						el('div', { class: 'sg-host-stats sg-num' }, [
+							el('span', {}, ['Соединений: ' + (h.active_conns || 0)]),
+							el('span', {}, ['RX ' + sgFmt.formatBytes(h.download) + ', TX ' + sgFmt.formatBytes(h.upload)]),
+							pingBadge
+						].filter(Boolean)),
+						filtersInfo.length ? el('div', { class: 'sg-inline-meta', style: 'margin-top:var(--sg-sp-xs);' }, filtersInfo.map(function(txt) {
+							return el('span', { class: 'sg-tag' }, [txt]);
+						})) : null
 					].filter(Boolean)),
-					filtersInfo.length ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;' }, filtersInfo.map(function(txt) {
-						return el('span', { class: 'sg-tag' }, [txt]);
-					})) : null,
 					el('div', { class: 'sg-host-actions' }, [
-						el('div', { style: 'display:flex;gap:6px;' }, [
+						el('div', { class: 'sg-row-actions' }, [
 							el('button', {
-								type: 'button', class: 'sg-btn sg-btn-sm',
+								type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
 								disabled: !!pingRes?.loading,
 								click: function() { pingSingleHost(h.ip, hostPings); }
 							}, [sgIcons.svgIcon('ping', 13), 'Пинг']),
@@ -291,11 +295,11 @@ return baseclass.extend({
 							}, ['Сбросить']) : null
 						].filter(Boolean)),
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm sg-btn-primary',
+							type: 'button', class: 'sg-btn sg-btn-sm',
 							click: function() { openLanHost(h, r); }
 						}, ['Настроить'])
 					])
-				].filter(Boolean));
+				]);
 			}));
 
 			return el('div', {}, [toolbar, grid]);
@@ -314,85 +318,92 @@ return baseclass.extend({
 			var finalTag = profile.route?.final || 'direct';
 			var toolbar = el('div', { class: 'sg-toolbar' }, [
 				el('input', {
-					type: 'search', class: 'sg-input sg-grow', placeholder: 'Фильтр по домену, IP, набору правил или outbound...',
+					type: 'search', class: 'sg-input sg-grow', placeholder: 'Фильтр по домену, IP, набору или outbound…',
 					'data-sg-focus': 'hosts-dom-search',
+					'aria-label': 'Фильтр правил маршрутизации',
 					value: searchQuery,
 					input: function(ev) { searchQuery = ev.target.value; renderBody(); }
 				}),
-				el('span', { class: 'sg-pill sg-pill-info' }, ['По умолчанию (final): ' + sgFmt.displayName(finalTag)]),
+				el('span', { class: 'sg-pill sg-pill-info' }, ['Final: ' + sgFmt.displayName(finalTag)]),
 				el('button', {
 					type: 'button', class: 'sg-btn sg-btn-primary',
 					click: function() { openDomainRule(-1, null); }
-				}, [sgIcons.svgIcon('plus', 14), 'Добавить правило хоста'])
+				}, [sgIcons.svgIcon('plus', 14), 'Добавить правило'])
 			]);
 
-			var rulesTable = el('div', { class: 'sg-table-wrap', style: 'margin-bottom:14px;' }, [
-				el('table', { class: 'sg-table' }, [
-					el('thead', {}, [
-						el('tr', {}, [
-							el('th', {}, ['#']),
-							el('th', {}, ['Условие совпадения']),
-							el('th', {}, ['Действие / Outbound']),
-							el('th', {}, ['Действия'])
-						])
-					]),
-					el('tbody', {}, rows.map(function(entry) {
-						var r = entry.rule;
-						var i = entry.idx;
-						var tgt = formatRuleTarget(r);
-						var pingTarget = firstPingableTarget(r);
-						var pingRes = pingTarget ? hostPings.get(pingTarget) : null;
-						return el('tr', {}, [
-							el('td', { class: 'sg-mono sg-muted' }, [String(i + 1)]),
-							el('td', {}, [
-								el('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;' }, summarizeRule(r).map(function(b) {
-									return el('span', { class: 'sg-tag' }, [b]);
-								}))
-							]),
-							el('td', {}, [
-								el('span', { class: 'sg-pill ' + tgt.cls }, [tgt.text]),
-								pingRes && !pingRes.loading ? el('span', {
-									class: 'sg-pill ' + (pingRes.ok ? sgFmt.latencyClass(pingRes.avg_ms) : 'sg-pill-bad'),
-									style: 'margin-left:6px;'
-								}, [pingRes.ok ? (Math.round(pingRes.avg_ms) + ' мс') : 'Таймаут']) : null
-							].filter(Boolean)),
-							el('td', {}, [
-								el('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;' }, [
-									el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm', title: 'Выше',
-										disabled: i === 0,
-										click: async function() { await persistProfile(sgProfile.moveRouteRule(currentProfile(), i, -1), false); }
-									}, ['↑']),
-									el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm', title: 'Ниже',
-										disabled: i === rules.length - 1,
-										click: async function() { await persistProfile(sgProfile.moveRouteRule(currentProfile(), i, 1), false); }
-									}, ['↓']),
-									pingTarget ? el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm',
-										disabled: !!pingRes?.loading,
-										click: function() { pingSingleHost(pingTarget, hostPings); }
-									}, [pingRes?.loading ? '…' : 'Пинг']) : null,
-									el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm',
-										click: function() { openDomainRule(i, null); }
-									}, ['Изм.']),
-									el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger',
-										click: async function() { await persistProfile(sgProfile.deleteRouteRule(currentProfile(), i), false); }
-									}, [sgIcons.svgIcon('trash', 13)])
-								].filter(Boolean))
+			var rulesPanel = el('section', { class: 'sg-panel sg-section-gap' }, [
+				el('div', { class: 'sg-table-wrap' }, [
+					el('table', { class: 'sg-table' }, [
+						el('thead', {}, [
+							el('tr', {}, [
+								el('th', {}, ['#']),
+								el('th', {}, ['Условие совпадения']),
+								el('th', {}, ['Действие / outbound']),
+								el('th', {}, ['Управление'])
 							])
-						]);
-					}))
+						]),
+						el('tbody', {}, rows.length ? rows.map(function(entry) {
+							var r = entry.rule;
+							var i = entry.idx;
+							var tgt = formatRuleTarget(r);
+							var pingTarget = firstPingableTarget(r);
+							var pingRes = pingTarget ? hostPings.get(pingTarget) : null;
+							return el('tr', {}, [
+								el('td', { class: 'sg-num sg-muted' }, [String(i + 1)]),
+								el('td', {}, [
+									el('div', { class: 'sg-inline-meta' }, summarizeRule(r).map(function(b) {
+										return el('span', { class: 'sg-tag' }, [b]);
+									}))
+								]),
+								el('td', {}, [
+									el('div', { class: 'sg-inline-meta' }, [
+										el('span', { class: 'sg-pill ' + tgt.cls }, [tgt.text]),
+										pingRes && !pingRes.loading ? el('span', {
+											class: 'sg-pill ' + (pingRes.ok ? sgFmt.latencyClass(pingRes.avg_ms) : 'sg-pill-bad')
+										}, [pingRes.ok ? (Math.round(pingRes.avg_ms) + ' мс') : 'Таймаут']) : null
+									].filter(Boolean))
+								]),
+								el('td', {}, [
+									el('div', { class: 'sg-row-actions' }, [
+										el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost sg-btn-icon',
+											title: 'Выше', 'aria-label': 'Поднять правило выше',
+											disabled: i === 0,
+											click: async function() { await persistProfile(sgProfile.moveRouteRule(currentProfile(), i, -1), false); }
+										}, [sgIcons.svgIcon('arrowUp', 13)]),
+										el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost sg-btn-icon',
+											title: 'Ниже', 'aria-label': 'Опустить правило ниже',
+											disabled: i === rules.length - 1,
+											click: async function() { await persistProfile(sgProfile.moveRouteRule(currentProfile(), i, 1), false); }
+										}, [sgIcons.svgIcon('arrowDown', 13)]),
+										pingTarget ? el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
+											disabled: !!pingRes?.loading,
+											click: function() { pingSingleHost(pingTarget, hostPings); }
+										}, [pingRes?.loading ? '…' : 'Пинг']) : null,
+										el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm',
+											click: function() { openDomainRule(i, null); }
+										}, ['Изм.']),
+										el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger sg-btn-icon',
+											title: 'Удалить', 'aria-label': 'Удалить правило',
+											click: async function() { await persistProfile(sgProfile.deleteRouteRule(currentProfile(), i), false); }
+										}, [sgIcons.svgIcon('trash', 13)])
+									].filter(Boolean))
+								])
+							]);
+						}) : [el('tr', {}, [el('td', { colspan: 4, class: 'sg-muted', style: 'text-align:center;padding:var(--sg-sp-md);' }, ['Совпадений не найдено.'])])])
+					])
 				])
 			]);
 
-			var rsSection = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Наборы правил (.srs Rule-Sets) · ' + ruleSets.length]),
+			var rsSection = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Наборы правил (.srs) (' + ruleSets.length + ')']),
 					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-primary',
+						type: 'button', class: 'sg-btn sg-btn-sm',
 						click: function() { openRuleSet(-1); }
 					}, [sgIcons.svgIcon('plus', 13), 'Добавить .srs'])
 				]),
@@ -402,13 +413,14 @@ return baseclass.extend({
 						el('tbody', {}, ruleSets.map(function(rs, idx) {
 							return el('tr', {}, [
 								el('td', { class: 'sg-mono' }, [rs.tag]),
-								el('td', { class: 'sg-mono', style: 'max-width:340px;overflow-wrap:anywhere;' }, [rs.url || rs.path || '—']),
-								el('td', {}, [rs.update_interval || '—']),
+								el('td', { class: 'sg-mono', style: 'max-width:340px;overflow-wrap:anywhere;font-size:var(--sg-text-xs);' }, [rs.url || rs.path || '—']),
+								el('td', { class: 'sg-num' }, [rs.update_interval || '—']),
 								el('td', {}, [
-									el('div', { style: 'display:flex;gap:4px;' }, [
+									el('div', { class: 'sg-row-actions' }, [
 										el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: function() { openRuleSet(idx); } }, ['Изм.']),
 										el('button', {
-											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger',
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger sg-btn-icon',
+											title: 'Удалить', 'aria-label': 'Удалить набор правил',
 											click: async function() { await persistProfile(sgProfile.deleteRuleSet(currentProfile(), idx), false); }
 										}, [sgIcons.svgIcon('trash', 13)])
 									])
@@ -416,17 +428,18 @@ return baseclass.extend({
 							]);
 						}))
 					])
-				]) : el('p', { class: 'sg-muted' }, ['Наборы правил пока не добавлены.'])
+				]) : el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Наборы правил пока не добавлены.'])
 			]);
 
-			return el('div', {}, [toolbar, rulesTable, rsSection]);
+			return el('div', {}, [toolbar, rulesPanel, rsSection]);
 		}
 
 		function renderNodesTab(profile) {
 			var cats = sgProfile.getOutboundCategories(profile);
 			var linkInput = el('input', {
-				type: 'text', class: 'sg-input sg-grow',
-				placeholder: 'Вставьте одну ссылку vless://, vmess://, trojan://, ss:// или hy2://...'
+				type: 'text', class: 'sg-input sg-grow sg-mono',
+				'aria-label': 'Ссылка прокси для импорта',
+				placeholder: 'vless://, vmess://, trojan://, ss:// или hy2://…'
 			});
 			var importLinkBtn = el('button', {
 				type: 'button', class: 'sg-btn sg-btn-primary',
@@ -450,68 +463,71 @@ return baseclass.extend({
 				el('button', {
 					type: 'button', class: 'sg-btn',
 					click: function() { openProxyNode(null, true); }
-				}, [sgIcons.svgIcon('plus', 14), 'Новый прокси-хост'])
+				}, [sgIcons.svgIcon('plus', 14), 'Новый узел'])
 			]);
 
-			var nodesTable = el('div', { class: 'sg-table-wrap', style: 'margin-bottom:14px;' }, [
-				el('table', { class: 'sg-table' }, [
-					el('thead', {}, [
-						el('tr', {}, [
-							el('th', {}, ['Имя (Tag)']),
-							el('th', {}, ['Тип']),
-							el('th', {}, ['Сервер : Порт']),
-							el('th', {}, ['TLS / Транспорт']),
-							el('th', {}, ['Пинг']),
-							el('th', {}, ['Действия'])
-						])
-					]),
-					el('tbody', {}, cats.nodes.map(function(n) {
-						var pingRes = nodePings.get(n.tag);
-						var tlsTxt = n.tls?.reality?.enabled ? 'Reality' : (n.tls?.enabled ? 'TLS' : 'Plain');
-						var trTxt = n.transport?.type || 'tcp';
-						return el('tr', {}, [
-							el('td', {}, [el('strong', {}, [sgFmt.displayName(n.tag)]), el('div', { class: 'sg-muted sg-mono', style: 'font-size:0.74rem;' }, [n.tag])]),
-							el('td', {}, [el('span', { class: 'sg-tag' }, [n.type])]),
-							el('td', { class: 'sg-mono' }, [n.server ? (n.server + ':' + n.server_port) : '—']),
-							el('td', {}, [el('span', { class: 'sg-tag' }, [tlsTxt]), ' ', el('span', { class: 'sg-tag' }, [trTxt])]),
-							el('td', {}, [
-								pingRes ? (pingRes.loading
-									? el('span', { class: 'sg-pill' }, ['…'])
-									: (pingRes.ok
-										? el('span', { class: 'sg-pill ' + sgFmt.latencyClass(pingRes.avg_ms) }, [Math.round(pingRes.avg_ms) + ' мс'])
-										: el('span', { class: 'sg-pill sg-pill-bad' }, ['Таймаут'])))
-									: el('span', { class: 'sg-muted' }, ['—'])
-							]),
-							el('td', {}, [
-								el('div', { style: 'display:flex;gap:4px;' }, [
-									n.server ? el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm',
-										disabled: !!pingRes?.loading,
-										click: async function() {
-											nodePings.set(n.tag, { loading: true });
-											renderBody();
-											try { nodePings.set(n.tag, sgRpc.checked(await sgRpc.calls.ping(n.server, 2, 2))); }
-											catch (e) { nodePings.set(n.tag, { ok: false }); }
-											renderBody();
-										}
-									}, ['ICMP']) : null,
-									el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: function() { openProxyNode(n, false); } }, ['Изм.']),
-									el('button', {
-										type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger',
-										click: async function() { await persistProfile(sgProfile.deleteProxyNode(currentProfile(), n.tag), false); }
-									}, [sgIcons.svgIcon('trash', 13)])
-								].filter(Boolean))
+			var nodesPanel = el('section', { class: 'sg-panel sg-section-gap' }, [
+				el('div', { class: 'sg-table-wrap' }, [
+					el('table', { class: 'sg-table' }, [
+						el('thead', {}, [
+							el('tr', {}, [
+								el('th', {}, ['Имя (tag)']),
+								el('th', {}, ['Тип']),
+								el('th', {}, ['Сервер']),
+								el('th', {}, ['TLS / транспорт']),
+								el('th', {}, ['Пинг']),
+								el('th', {}, ['Действия'])
 							])
-						]);
-					}))
+						]),
+						el('tbody', {}, cats.nodes.map(function(n) {
+							var pingRes = nodePings.get(n.tag);
+							var tlsTxt = n.tls?.reality?.enabled ? 'Reality' : (n.tls?.enabled ? 'TLS' : 'Plain');
+							var trTxt = n.transport?.type || 'tcp';
+							return el('tr', {}, [
+								el('td', {}, [el('strong', {}, [sgFmt.displayName(n.tag)]), el('div', { class: 'sg-muted sg-mono', style: 'font-size:11px;' }, [n.tag])]),
+								el('td', {}, [el('span', { class: 'sg-tag' }, [n.type])]),
+								el('td', { class: 'sg-mono', style: 'font-size:var(--sg-text-xs);' }, [n.server ? (n.server + ':' + n.server_port) : '—']),
+								el('td', {}, [el('div', { class: 'sg-inline-meta' }, [el('span', { class: 'sg-tag' }, [tlsTxt]), el('span', { class: 'sg-tag' }, [trTxt])])]),
+								el('td', {}, [
+									pingRes ? (pingRes.loading
+										? el('span', { class: 'sg-pill' }, ['…'])
+										: (pingRes.ok
+											? el('span', { class: 'sg-pill ' + sgFmt.latencyClass(pingRes.avg_ms) }, [Math.round(pingRes.avg_ms) + ' мс'])
+											: el('span', { class: 'sg-pill sg-pill-bad' }, ['Таймаут'])))
+										: el('span', { class: 'sg-muted' }, ['—'])
+								]),
+								el('td', {}, [
+									el('div', { class: 'sg-row-actions' }, [
+										n.server ? el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost',
+											disabled: !!pingRes?.loading,
+											click: async function() {
+												nodePings.set(n.tag, { loading: true });
+												renderBody();
+												try { nodePings.set(n.tag, sgRpc.checked(await sgRpc.calls.ping(n.server, 2, 2))); }
+												catch (e) { nodePings.set(n.tag, { ok: false }); }
+												renderBody();
+											}
+										}, ['ICMP']) : null,
+										el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: function() { openProxyNode(n, false); } }, ['Изм.']),
+										el('button', {
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger sg-btn-icon',
+											title: 'Удалить', 'aria-label': 'Удалить узел',
+											click: async function() { await persistProfile(sgProfile.deleteProxyNode(currentProfile(), n.tag), false); }
+										}, [sgIcons.svgIcon('trash', 13)])
+									].filter(Boolean))
+								])
+							]);
+						}))
+					])
 				])
 			]);
 
-			var groupsCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Группы выбора (Selector / URLTest) · ' + cats.groups.length]),
+			var groupsCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Группы выбора (' + cats.groups.length + ')']),
 					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-primary',
+						type: 'button', class: 'sg-btn sg-btn-sm',
 						click: function() { openGroup(null); }
 					}, [sgIcons.svgIcon('plus', 13), 'Новая группа'])
 				]),
@@ -520,14 +536,15 @@ return baseclass.extend({
 						el('thead', {}, [el('tr', {}, [el('th', {}, ['Группа']), el('th', {}, ['Тип']), el('th', {}, ['Узлов']), el('th', {}, ['Действия'])])]),
 						el('tbody', {}, cats.groups.map(function(g) {
 							return el('tr', {}, [
-								el('td', {}, [el('strong', {}, [sgFmt.displayName(g.tag)]), ' ', el('span', { class: 'sg-muted sg-mono', style: 'font-size:0.75rem;' }, [g.tag])]),
+								el('td', {}, [el('strong', {}, [sgFmt.displayName(g.tag)]), el('div', { class: 'sg-muted sg-mono', style: 'font-size:11px;' }, [g.tag])]),
 								el('td', {}, [el('span', { class: 'sg-tag' }, [g.type])]),
 								el('td', { class: 'sg-num' }, [String((g.outbounds || []).length)]),
 								el('td', {}, [
-									el('div', { style: 'display:flex;gap:4px;' }, [
+									el('div', { class: 'sg-row-actions' }, [
 										el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: function() { openGroup(g); } }, ['Изм.']),
 										el('button', {
-											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger',
+											type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger sg-btn-icon',
+											title: 'Удалить', 'aria-label': 'Удалить группу',
 											click: async function() { await persistProfile(sgProfile.deleteGroup(currentProfile(), g.tag), false); }
 										}, [sgIcons.svgIcon('trash', 13)])
 									])
@@ -538,7 +555,7 @@ return baseclass.extend({
 				])
 			]);
 
-			return el('div', {}, [toolbar, nodesTable, groupsCard]);
+			return el('div', {}, [toolbar, nodesPanel, groupsCard]);
 		}
 
 		function renderBody() {
@@ -547,7 +564,7 @@ return baseclass.extend({
 			});
 			var profile = currentProfile();
 			if (!profile) {
-				subContainer.replaceChildren(el('div', { class: 'sg-card sg-muted' }, ['Загрузка профиля роутера...']));
+				subContainer.replaceChildren(el('div', { class: 'sg-empty' }, ['Загрузка профиля роутера…']));
 				return;
 			}
 			if (activeSub === 'lan') sgDom.replacePreservingFocus(subContainer, [renderLanTab(profile)]);
@@ -560,7 +577,7 @@ return baseclass.extend({
 			['domains', 'Домены и IP-правила'],
 			['nodes', 'Прокси-хосты и группы']
 		];
-		var subNav = el('div', { class: 'sg-subtabs' }, tabs.map(function(t) {
+		var subNav = el('div', { class: 'sg-subtabs', role: 'tablist', 'aria-label': 'Подразделы хостов' }, tabs.map(function(t) {
 			var btn = el('button', {
 				type: 'button',
 				class: 'sg-subtab' + (t[0] === activeSub ? ' active' : ''),

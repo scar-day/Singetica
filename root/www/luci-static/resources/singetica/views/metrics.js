@@ -124,25 +124,24 @@ return baseclass.extend({
 			};
 		}
 
-		function renderRankCard(title, rows, labelKey, subFn) {
+		function renderRankList(rows, labelKey, subFn) {
+			if (!rows.length)
+				return el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Нет активных соединений.']);
 			var maxVal = rows.reduce(function(m, r) { return Math.max(m, (r.rx || 0) + (r.tx || 0)); }, 1);
-			return el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [el('span', {}, [title])]),
-				rows.length ? el('div', { class: 'sg-rank-list' }, rows.map(function(r, i) {
-					var tot = (r.rx || 0) + (r.tx || 0);
-					var pct = Math.max(4, Math.round((tot / maxVal) * 100));
-					var label = r[labelKey] || '—';
-					return el('div', { class: 'sg-rank-row', title: label }, [
-						el('div', { class: 'sg-rank-top' }, [
-							el('span', { class: 'sg-mono', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:58%;' }, [label]),
-							el('span', { class: 'sg-num sg-muted', style: 'white-space:nowrap;' }, [subFn(r)])
-						]),
-						el('div', { class: 'sg-rank-track' }, [
-							el('div', { class: 'sg-rank-fill', style: 'width:' + pct + '%;background:' + sgCharts.PALETTE[i % sgCharts.PALETTE.length] + ';' })
-						])
-					]);
-				})) : el('p', { class: 'sg-muted', style: 'margin:0;' }, ['Нет активных соединений'])
-			]);
+			return el('div', { class: 'sg-rank-list' }, rows.map(function(r, i) {
+				var tot = (r.rx || 0) + (r.tx || 0);
+				var ratio = Math.max(0.03, Math.min(1, tot / maxVal));
+				var label = r[labelKey] || '—';
+				return el('div', { class: 'sg-rank-row', title: label }, [
+					el('div', { class: 'sg-rank-top' }, [
+						el('span', { class: 'sg-mono sg-rank-label' }, [label]),
+						el('span', { class: 'sg-rank-val' }, [subFn(r)])
+					]),
+					el('div', { class: 'sg-rank-track' }, [
+						el('div', { class: 'sg-rank-fill', style: 'transform:scaleX(' + ratio.toFixed(3) + ');background:' + sgCharts.PALETTE[i % sgCharts.PALETTE.length] + ';' })
+					])
+				]);
+			}));
 		}
 
 		function render() {
@@ -163,115 +162,118 @@ return baseclass.extend({
 					type: 'button',
 					class: 'sg-btn ' + (paused ? 'sg-btn-warn' : 'sg-btn-primary'),
 					click: function() { paused = !paused; render(); }
-				}, [paused ? 'Возобновить сбор' : 'Live · каждые 3с']),
+				}, [sgIcons.svgIcon(paused ? 'play' : 'pause', 13), paused ? 'Возобновить сбор' : 'Live каждые 3с']),
 				el('button', {
 					type: 'button', class: 'sg-btn',
 					disabled: loading,
 					click: refresh
-				}, [sgIcons.svgIcon('refresh', 14), 'Обновить сейчас']),
+				}, [sgIcons.svgIcon('refresh', 14), 'Обновить']),
 				el('button', {
-					type: 'button', class: 'sg-btn',
+					type: 'button', class: 'sg-btn sg-btn-ghost',
 					click: function() { history = []; render(); }
 				}, ['Сбросить графики']),
-				el('span', { class: 'sg-muted sg-num', style: 'margin-left:auto;font-size:0.8rem;' }, [
-					'Окно: ' + history.length + ' / 60 точек'
+				el('span', { class: 'sg-muted sg-num', style: 'margin-left:auto;font-size:var(--sg-text-xs);' }, [
+					'Окно: ' + history.length + ' из 60'
 				])
 			]);
 
-			var kpis = el('div', { class: 'sg-kpi-grid-6' }, [
-				el('div', { class: 'sg-card' }, [
-					el('div', { class: 'sg-kpi-label' }, ['Скачивание ↓', el('span', { class: 'sg-pill sg-pill-ok' }, ['RX'])]),
-					el('div', { class: 'sg-kpi-val sg-num' }, [sgFmt.formatSpeed(rxSt.cur)]),
-					el('div', { class: 'sg-kpi-sub sg-num' }, ['Пик: ' + sgFmt.formatSpeed(rxSt.max) + ' · Ср: ' + sgFmt.formatSpeed(rxSt.avg)])
+			/* Unified 6-cell hairline ribbon (no 6 boxy cards) */
+			var kpis = el('section', { class: 'sg-ribbon sg-ribbon-6', 'aria-label': 'Ключевые показатели' }, [
+				el('div', { class: 'sg-stat' }, [
+					el('div', { class: 'sg-kpi-label' }, ['Скачивание', el('span', { class: 'sg-pill sg-pill-info' }, ['RX'])]),
+					el('div', { class: 'sg-kpi-val' }, [sgFmt.formatSpeed(rxSt.cur)]),
+					el('div', { class: 'sg-kpi-sub sg-num' }, ['Пик ' + sgFmt.formatSpeed(rxSt.max) + ', сред. ' + sgFmt.formatSpeed(rxSt.avg)])
 				]),
-				el('div', { class: 'sg-card' }, [
-					el('div', { class: 'sg-kpi-label' }, ['Отдача ↑', el('span', { class: 'sg-pill sg-pill-info' }, ['TX'])]),
-					el('div', { class: 'sg-kpi-val sg-num' }, [sgFmt.formatSpeed(txSt.cur)]),
-					el('div', { class: 'sg-kpi-sub sg-num' }, ['Пик: ' + sgFmt.formatSpeed(txSt.max) + ' · Ср: ' + sgFmt.formatSpeed(txSt.avg)])
+				el('div', { class: 'sg-stat' }, [
+					el('div', { class: 'sg-kpi-label' }, ['Отдача', el('span', { class: 'sg-pill' }, ['TX'])]),
+					el('div', { class: 'sg-kpi-val' }, [sgFmt.formatSpeed(txSt.cur)]),
+					el('div', { class: 'sg-kpi-sub sg-num' }, ['Пик ' + sgFmt.formatSpeed(txSt.max) + ', сред. ' + sgFmt.formatSpeed(txSt.avg)])
 				]),
-				el('div', { class: 'sg-card' }, [
+				el('div', { class: 'sg-stat' }, [
 					el('div', { class: 'sg-kpi-label' }, ['CPU роутера', tempC ? el('span', { class: 'sg-pill ' + (Number(tempC) >= 75 ? 'sg-pill-bad' : 'sg-pill-ok') }, [tempC + ' °C']) : null].filter(Boolean)),
-					el('div', { class: 'sg-kpi-val sg-num' }, [cpuPct + '%']),
+					el('div', { class: 'sg-kpi-val' }, [cpuPct + '%']),
 					el('div', { class: 'sg-kpi-sub sg-num' }, ['Load: ' + (sys.loadavg?.length ? sys.loadavg.map(function(x) { return Number(x).toFixed(2); }).join(' ') : '—')]),
-					el('div', { class: 'sg-meter' }, [el('div', { class: 'sg-meter-fill', style: 'width:' + cpuPct + '%;background:' + sgCharts.meterColor(cpuPct) + ';' })])
+					el('div', { class: 'sg-meter' }, [el('div', { class: 'sg-meter-fill', style: 'transform:scaleX(' + (cpuPct / 100).toFixed(3) + ');background:' + sgCharts.meterColor(cpuPct) + ';' })])
 				]),
-				el('div', { class: 'sg-card' }, [
+				el('div', { class: 'sg-stat' }, [
 					el('div', { class: 'sg-kpi-label' }, ['RAM роутера', el('span', { class: 'sg-num' }, [ramPct + '%'])]),
-					el('div', { class: 'sg-kpi-val sg-num' }, [mem.total_kib ? ((mem.used_kib / 1024).toFixed(0) + ' / ' + (mem.total_kib / 1024).toFixed(0) + ' МиБ') : '—']),
+					el('div', { class: 'sg-kpi-val' }, [mem.total_kib ? ((mem.used_kib / 1024).toFixed(0) + ' / ' + (mem.total_kib / 1024).toFixed(0) + ' МиБ') : '—']),
 					el('div', { class: 'sg-kpi-sub sg-num' }, ['Кэш: ' + (mem.cached_kib ? ((mem.cached_kib / 1024).toFixed(1) + ' МиБ') : '—')]),
-					el('div', { class: 'sg-meter' }, [el('div', { class: 'sg-meter-fill', style: 'width:' + ramPct + '%;background:' + sgCharts.meterColor(ramPct) + ';' })])
+					el('div', { class: 'sg-meter' }, [el('div', { class: 'sg-meter-fill', style: 'transform:scaleX(' + (ramPct / 100).toFixed(3) + ');background:' + sgCharts.meterColor(ramPct) + ';' })])
 				]),
-				el('div', { class: 'sg-card' }, [
+				el('div', { class: 'sg-stat' }, [
 					el('div', { class: 'sg-kpi-label' }, ['Ядро sing-box']),
-					el('div', { class: 'sg-kpi-val sg-num' }, [proc.rss_kib ? ((proc.rss_kib / 1024).toFixed(1) + ' МиБ') : '—']),
+					el('div', { class: 'sg-kpi-val' }, [proc.rss_kib ? ((proc.rss_kib / 1024).toFixed(1) + ' МиБ') : '—']),
 					el('div', { class: 'sg-kpi-sub sg-num' }, [
 						'Heap: ' + (tr.memory_bytes ? sgFmt.formatBytes(tr.memory_bytes) : '—') +
-						(proc.threads ? (' · ' + proc.threads + ' потоков') : '') +
-						(proc.fds != null ? (' · ' + proc.fds + ' FD') : '')
+						(proc.threads ? (', ' + proc.threads + ' пот.') : '') +
+						(proc.fds != null ? (', ' + proc.fds + ' FD') : '')
 					])
 				]),
-				el('div', { class: 'sg-card' }, [
-					el('div', { class: 'sg-kpi-label' }, ['Соединения и система']),
-					el('div', { class: 'sg-kpi-val sg-num' }, [String(tr.connections_count ?? 0)]),
+				el('div', { class: 'sg-stat' }, [
+					el('div', { class: 'sg-kpi-label' }, ['Соединения']),
+					el('div', { class: 'sg-kpi-val' }, [String(tr.connections_count ?? 0)]),
 					el('div', { class: 'sg-kpi-sub sg-num' }, [
-						'TCP: ' + (tr.tcp_count ?? 0) + ' / UDP: ' + (tr.udp_count ?? 0) +
-						' · Роутер: ' + sgFmt.formatUptime(sys.uptime_sec)
+						'TCP ' + (tr.tcp_count ?? 0) + ' / UDP ' + (tr.udp_count ?? 0) +
+						', аптайм ' + sgFmt.formatUptime(sys.uptime_sec)
 					])
 				])
 			]);
 
-			var speedCard = el('div', { class: 'sg-card', style: 'margin-bottom:14px;' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Скорость трафика (Live)']),
+			var speedCard = el('section', { class: 'sg-panel sg-section-gap' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Скорость трафика']),
 					el('div', { class: 'sg-chart-legend' }, [
-						el('span', {}, [el('span', { class: 'sg-legend-dot', style: 'background:#10b981;' }), 'Скачивание']),
-						el('span', {}, [el('span', { class: 'sg-legend-dot', style: 'background:#6366f1;' }), 'Отдача'])
+						el('span', { class: 'sg-legend-item' }, [el('span', { class: 'sg-legend-dot', style: 'background:var(--sg-series-1);' }), 'Скачивание']),
+						el('span', { class: 'sg-legend-item' }, [el('span', { class: 'sg-legend-dot', style: 'background:var(--sg-series-2);' }), 'Отдача'])
 					])
 				]),
 				sgCharts.renderAreaChart({
 					id: 'm-speed',
+					label: 'График скорости трафика',
 					samples: history,
 					height: 185,
 					minCeil: 1024,
 					formatY: sgFmt.formatSpeed,
 					series: [
-						{ key: 'rxBps', label: '↓ Скачивание', color: '#10b981' },
-						{ key: 'txBps', label: '↑ Отдача', color: '#6366f1' }
+						{ key: 'rxBps', label: 'Скачивание', color: 'var(--sg-series-1)' },
+						{ key: 'txBps', label: 'Отдача', color: 'var(--sg-series-2)' }
 					]
 				})
 			]);
 
-			var memCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Память процесса sing-box']),
+			var memCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Память процесса sing-box']),
 					el('div', { class: 'sg-chart-legend' }, [
-						el('span', {}, [el('span', { class: 'sg-legend-dot', style: 'background:#f59e0b;' }), 'VmRSS']),
-						el('span', {}, [el('span', { class: 'sg-legend-dot', style: 'background:#06b6d4;' }), 'Go Heap'])
+						el('span', { class: 'sg-legend-item' }, [el('span', { class: 'sg-legend-dot', style: 'background:var(--sg-series-1);' }), 'VmRSS']),
+						el('span', { class: 'sg-legend-item' }, [el('span', { class: 'sg-legend-dot', style: 'background:var(--sg-series-2);' }), 'Go Heap'])
 					])
 				]),
 				sgCharts.renderAreaChart({
 					id: 'm-mem',
+					label: 'Память процесса sing-box',
 					samples: history,
 					height: 165,
 					minCeil: 10,
 					formatY: function(v) { return v.toFixed(1) + ' МиБ'; },
 					series: [
-						{ key: 'rssMb', label: 'VmRSS', color: '#f59e0b' },
-						{ key: 'heapMb', label: 'Go Heap', color: '#06b6d4' }
+						{ key: 'rssMb', label: 'VmRSS', color: 'var(--sg-series-1)' },
+						{ key: 'heapMb', label: 'Go Heap', color: 'var(--sg-series-2)' }
 					]
 				})
 			]);
 
-			var sysCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, [sysChartMode === 'cpu' ? 'CPU (%) и Соединения' : 'Температура CPU (°C)']),
+			var sysCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, [sysChartMode === 'cpu' ? 'CPU (%) и соединения' : 'Температура CPU (°C)']),
 					el('div', { style: 'display:flex;gap:4px;' }, [
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm' + (sysChartMode === 'cpu' ? ' sg-btn-primary' : ''),
+							type: 'button', class: 'sg-cat-pill' + (sysChartMode === 'cpu' ? ' active' : ''),
 							click: function() { sysChartMode = 'cpu'; render(); }
 						}, ['CPU / Конн.']),
 						el('button', {
-							type: 'button', class: 'sg-btn sg-btn-sm' + (sysChartMode === 'temp' ? ' sg-btn-primary' : ''),
+							type: 'button', class: 'sg-cat-pill' + (sysChartMode === 'temp' ? ' active' : ''),
 							click: function() { sysChartMode = 'temp'; render(); }
 						}, ['Темп. °C'])
 					])
@@ -279,54 +281,59 @@ return baseclass.extend({
 				sysChartMode === 'cpu'
 					? sgCharts.renderAreaChart({
 						id: 'm-cpu',
+						label: 'CPU и соединения',
 						samples: history,
 						height: 165,
 						minCeil: 10,
 						formatY: function(v) { return String(Math.round(v)); },
 						series: [
-							{ key: 'cpuPct', label: 'CPU %', color: '#ec4899' },
-							{ key: 'conns', label: 'Соединения', color: '#8b5cf6' }
+							{ key: 'cpuPct', label: 'CPU %', color: 'var(--sg-series-1)' },
+							{ key: 'conns', label: 'Соединения', color: 'var(--sg-series-2)' }
 						]
 					})
 					: sgCharts.renderAreaChart({
 						id: 'm-temp',
+						label: 'Температура CPU',
 						samples: history,
 						height: 165,
 						minCeil: 70,
 						formatY: function(v) { return v.toFixed(1) + ' °C'; },
 						series: [
-							{ key: 'tempC', label: 'Температура', color: '#ef4444' }
+							{ key: 'tempC', label: 'Температура', color: 'var(--sg-danger)' }
 						]
 					})
 			]);
 
 			var byOut = tr.by_outbound || [];
-			var outCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [el('span', {}, ['Распределение трафика по Outbound'])]),
-				sgCharts.renderDonutChart(byOut, sgFmt.formatBytes((tr.download_total || 0) + (tr.upload_total || 0)), 'Сессия')
+			var outCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Распределение по outbound'])]),
+				sgCharts.renderDonutChart(byOut, sgFmt.formatBytes((tr.download_total || 0) + (tr.upload_total || 0)), 'Всего за сессию')
 			]);
 
 			var tcpCnt = tr.tcp_count || 0;
 			var udpCnt = tr.udp_count || 0;
 			var totProto = tcpCnt + udpCnt;
 			var tcpPct = totProto > 0 ? Math.round((tcpCnt / totProto) * 100) : 50;
-			var cliCard = el('div', { class: 'sg-card' }, [
-				el('div', { class: 'sg-card-title' }, [
-					el('span', {}, ['Топ LAN-клиентов (по IP)']),
-					el('span', { class: 'sg-muted sg-num', style: 'font-size:0.78rem;' }, ['TCP ' + tcpCnt + ' / UDP ' + udpCnt])
+			var cliCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [
+					el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Топ LAN-клиентов']),
+					el('span', { class: 'sg-muted sg-num', style: 'font-size:var(--sg-text-xs);' }, ['TCP ' + tcpCnt + ' / UDP ' + udpCnt])
 				]),
 				el('div', { class: 'sg-proto-bar', title: 'TCP ' + tcpPct + '% / UDP ' + (100 - tcpPct) + '%' }, [
-					el('div', { style: 'width:' + tcpPct + '%;background:#10b981;' }),
-					el('div', { style: 'width:' + (100 - tcpPct) + '%;background:#6366f1;' })
+					el('div', { class: 'sg-proto-seg-tcp', style: 'width:' + tcpPct + '%;' }),
+					el('div', { class: 'sg-proto-seg-udp', style: 'width:' + (100 - tcpPct) + '%;' })
 				]),
-				renderRankCard('', tr.by_client || [], 'ip', function(r) {
-					return '↓ ' + sgFmt.formatBytes(r.rx) + ' ↑ ' + sgFmt.formatBytes(r.tx) + ' (' + r.conns + ')';
-				}).lastChild
+				renderRankList(tr.by_client || [], 'ip', function(r) {
+					return sgFmt.formatBytes(r.rx) + ' / ' + sgFmt.formatBytes(r.tx) + ' (' + r.conns + ')';
+				})
 			]);
 
-			var rulesCard = renderRankCard('Топ правил маршрутизации (активные соединения)', tr.by_rule || [], 'rule', function(r) {
-				return sgFmt.formatBytes((r.rx || 0) + (r.tx || 0)) + ' · ' + r.conns + ' соед.';
-			});
+			var rulesCard = el('section', { class: 'sg-panel' }, [
+				el('div', { class: 'sg-panel-head' }, [el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Топ правил маршрутизации'])]),
+				renderRankList(tr.by_rule || [], 'rule', function(r) {
+					return sgFmt.formatBytes((r.rx || 0) + (r.tx || 0)) + ' (' + r.conns + ' соед.)';
+				})
+			]);
 
 			wrap.replaceChildren(
 				toolbar,

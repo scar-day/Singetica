@@ -15,7 +15,7 @@
 'require singetica.views.diagnostics as diagnosticsMod';
 'require singetica.views.subscriptions as subscriptionsMod';
 
-var CSS_VER = '0.3.1';
+var CSS_VER = '0.4.0';
 var CSS_FILES = ['theme.css', 'base.css', 'components.css', 'views.css', 'responsive.css'];
 
 function el(tag, attrs, children) {
@@ -86,9 +86,26 @@ return view.extend({
 		var diagCtrl = diagnosticsMod.create(ctx);
 		subCtrl = subscriptionsMod.create(ctx);
 
-		var statusBadge = el('span', { class: 'sg-pill' });
-		var metaBadges = el('div', { class: 'sg-brand-sub' });
-		var headerActions = el('div', { class: 'sg-header-actions' });
+		var tabDefs = [
+			['overview', 'Обзор', 'overview'],
+			['metrics', 'Метрики', 'metrics'],
+			['proxies', 'Прокси', 'proxies'],
+			['hosts', 'Хосты', 'hosts'],
+			['geobases', 'Геобазы', 'geo'],
+			['connections', 'Соединения', 'connections'],
+			['diagnostics', 'Пинг и логи', 'ping'],
+			['config', 'Подписки и JSON', 'code']
+		];
+		var tabTitles = {};
+		tabDefs.forEach(function(d) { tabTitles[d[0]] = d[1]; });
+
+		var brandState = el('div', { class: 'sg-brand-state', role: 'status' });
+		var mobileState = el('span', { class: 'sg-pill' });
+		var railMeta = el('dl', { class: 'sg-rail-meta' });
+		var railModeSlot = el('div');
+		var pageTitle = el('h1', { class: 'sg-page-title' }, ['Обзор']);
+		var topbarActions = el('div', { class: 'sg-topbar-actions' });
+		var pendingBanner = el('div', { class: 'sg-pending-banner', hidden: true });
 		var connBadge = el('span', { class: 'sg-tab-badge sg-num' }, ['0']);
 		var tabButtons = {};
 
@@ -144,14 +161,14 @@ return view.extend({
 						keepPrivateDirect: true,
 						preserveBypass: true
 					});
-					msg = 'Глобальный режим: Всё через прокси → ' + sgFmt.displayName(target);
+					msg = 'Глобальный режим: всё через прокси (' + sgFmt.displayName(target) + ')';
 				}
 				else {
 					next = sgProfile.applyRoutingMode(prof, {
 						mode: 'rules',
 						directTag: summary.directTag
 					});
-					msg = 'Глобальный режим: По спискам (Direct)';
+					msg = 'Глобальный режим: по спискам (direct)';
 				}
 				await sgRpc.saveConfig(next);
 				await ensureProfile(true);
@@ -175,56 +192,105 @@ return view.extend({
 
 		function renderHeader() {
 			if (status.running) {
-				statusBadge.className = 'sg-pill sg-pill-ok';
-				statusBadge.replaceChildren(el('span', { class: 'sg-dot online' }), 'Работает');
+				brandState.replaceChildren(el('span', { class: 'sg-dot online' }), 'Работает');
+				mobileState.className = 'sg-pill sg-pill-ok';
+				mobileState.replaceChildren(el('span', { class: 'sg-dot online' }), 'Работает');
 			}
 			else if (!status.binary) {
-				statusBadge.className = 'sg-pill sg-pill-bad';
-				statusBadge.replaceChildren(el('span', { class: 'sg-dot offline' }), 'Нет sing-box');
+				brandState.replaceChildren(el('span', { class: 'sg-dot offline' }), 'Нет sing-box');
+				mobileState.className = 'sg-pill sg-pill-bad';
+				mobileState.replaceChildren(el('span', { class: 'sg-dot offline' }), 'Нет sing-box');
 			}
 			else {
-				statusBadge.className = 'sg-pill sg-pill-bad';
-				statusBadge.replaceChildren(el('span', { class: 'sg-dot offline' }), status.exit_code > 0 ? ('Ошибка #' + status.exit_code) : 'Остановлена');
+				var errTxt = status.exit_code > 0 ? ('Ошибка #' + status.exit_code) : 'Остановлена';
+				brandState.replaceChildren(el('span', { class: 'sg-dot offline' }), errTxt);
+				mobileState.className = 'sg-pill sg-pill-bad';
+				mobileState.replaceChildren(el('span', { class: 'sg-dot offline' }), errTxt);
 			}
 
-			var subs = [];
-			if (status.version) subs.push(el('span', {}, [status.version]));
-			if (status.rss_kib > 0) subs.push(el('span', { class: 'sg-num' }, ['RSS: ' + (status.rss_kib / 1024).toFixed(1) + ' МиБ']));
-			if (status.uptime_sec != null) subs.push(el('span', { class: 'sg-num' }, ['Аптайм: ' + sgFmt.formatUptime(status.uptime_sec)]));
-			if (status.pending) subs.push(el('span', { class: 'sg-pill sg-pill-warn' }, ['Есть неприменённый профиль']));
-			metaBadges.replaceChildren.apply(metaBadges, subs.length ? subs : [el('span', {}, ['OpenWrt Router Dashboard'])]);
+			var metaRows = [];
+			if (status.version) {
+				metaRows.push(el('dt', {}, ['Ядро']));
+				metaRows.push(el('dd', {}, [status.version.replace(/^sing-box\s+/i, '')]));
+			}
+			if (status.rss_kib > 0) {
+				metaRows.push(el('dt', {}, ['Память']));
+				metaRows.push(el('dd', {}, [(status.rss_kib / 1024).toFixed(1) + ' МиБ']));
+			}
+			if (status.uptime_sec != null) {
+				metaRows.push(el('dt', {}, ['Аптайм']));
+				metaRows.push(el('dd', {}, [sgFmt.formatUptime(status.uptime_sec)]));
+			}
+			railMeta.replaceChildren.apply(railMeta, metaRows);
 
 			var isGlobal = !!(status.route_final && status.route_direct && status.route_final !== status.route_direct);
+			railModeSlot.replaceChildren(
+				el('button', {
+					type: 'button',
+					class: 'sg-mode-switch' + (isGlobal ? ' is-global' : ''),
+					disabled: serviceBusy,
+					title: isGlobal ? 'Переключить на маршрутизацию по спискам (direct)' : 'Направить весь трафик через прокси',
+					click: function() { toggleGlobalMode(); }
+				}, [
+					sgIcons.svgIcon('route', 16),
+					el('span', { class: 'sg-mode-switch-copy' }, [
+						el('span', { class: 'sg-mode-switch-title' }, [isGlobal ? 'Всё через прокси' : 'По спискам']),
+						el('span', { class: 'sg-mode-switch-sub' }, [isGlobal ? sgFmt.displayName(status.route_final) : 'Direct по умолчанию'])
+					])
+				])
+			);
+
 			var btns = [
 				el('button', {
 					type: 'button',
-					class: 'sg-btn ' + (isGlobal ? 'sg-btn-warn' : ''),
+					class: 'sg-btn sg-btn-quiet-mobile ' + (isGlobal ? 'sg-btn-warn' : ''),
 					disabled: serviceBusy,
-					title: isGlobal ? 'Переключить на маршрутизацию по спискам (Direct)' : 'Направить весь трафик через прокси',
 					click: function() { toggleGlobalMode(); }
-				}, [sgIcons.svgIcon('geo', 14), isGlobal ? ('Глобально: ВСЁ (' + sgFmt.displayName(status.route_final) + ')') : 'Глобально: По спискам'])
+				}, [sgIcons.svgIcon('route', 14), isGlobal ? 'Всё' : 'Списки'])
 			];
+
 			if (status.running) {
 				btns.push(el('button', {
 					type: 'button',
-					class: 'sg-btn ' + (status.pending ? 'sg-btn-warn' : 'sg-btn-primary'),
+					class: 'sg-btn ' + (status.pending ? 'sg-btn-primary' : ''),
 					disabled: serviceBusy,
 					click: function() { doService('restart'); }
-				}, [sgIcons.svgIcon('refresh', 14), status.pending ? 'Применить профиль' : 'Перезапустить']));
+				}, [sgIcons.svgIcon('refresh', 14), status.pending ? 'Применить' : 'Перезапустить']));
 				btns.push(el('button', {
-					type: 'button', class: 'sg-btn sg-btn-danger',
+					type: 'button',
+					class: 'sg-btn sg-btn-danger',
 					disabled: serviceBusy,
 					click: function() { doService('stop'); }
-				}, [sgIcons.svgIcon('stop', 13), 'Остановить']));
+				}, [sgIcons.svgIcon('stop', 12), 'Остановить']));
 			}
 			else if (status.binary) {
 				btns.push(el('button', {
-					type: 'button', class: 'sg-btn sg-btn-primary',
+					type: 'button',
+					class: 'sg-btn sg-btn-primary',
 					disabled: serviceBusy,
 					click: function() { doService('start'); }
-				}, [sgIcons.svgIcon('play', 13), 'Запустить']));
+				}, [sgIcons.svgIcon('play', 12), 'Запустить']));
 			}
-			headerActions.replaceChildren.apply(headerActions, btns);
+			topbarActions.replaceChildren.apply(topbarActions, btns);
+
+			if (status.pending && status.running) {
+				pendingBanner.hidden = false;
+				pendingBanner.replaceChildren(
+					el('span', { class: 'sg-pending-msg' }, [
+						sgIcons.svgIcon('alert', 15),
+						'Сохранены изменения профиля. Перезапустите ядро, чтобы применить их.'
+					]),
+					el('button', {
+						type: 'button',
+						class: 'sg-btn sg-btn-sm sg-btn-warn',
+						disabled: serviceBusy,
+						click: function() { doService('restart'); }
+					}, ['Применить сейчас'])
+				);
+			}
+			else {
+				pendingBanner.hidden = true;
+			}
 
 			var connCnt = status.traffic?.connections_count;
 			connBadge.textContent = connCnt != null ? String(connCnt) : '0';
@@ -232,6 +298,7 @@ return view.extend({
 
 		function showTab(name) {
 			currentTab = name;
+			pageTitle.textContent = tabTitles[name] || 'Singetica';
 			Object.keys(tabButtons).forEach(function(k) {
 				var active = k === name;
 				tabButtons[k].setAttribute('aria-selected', String(active));
@@ -291,19 +358,8 @@ return view.extend({
 			else if (currentTab === 'proxies') proxiesCtrl.render();
 		}
 
-		var tabDefs = [
-			['overview', 'Обзор', 'overview'],
-			['metrics', 'Метрики', 'metrics'],
-			['proxies', 'Прокси', 'proxies'],
-			['hosts', 'Хосты', 'hosts'],
-			['geobases', 'Геобазы', 'geo'],
-			['connections', 'Соединения', 'connections'],
-			['diagnostics', 'Пинг и логи', 'ping'],
-			['config', 'Подписки и JSON', 'code']
-		];
-
-		var nav = el('div', { class: 'sg-nav', role: 'tablist' }, tabDefs.map(function(def) {
-			var parts = [sgIcons.svgIcon(def[2], 15), def[1]];
+		var nav = el('nav', { class: 'sg-nav', role: 'tablist', 'aria-label': 'Разделы Singetica' }, tabDefs.map(function(def) {
+			var parts = [sgIcons.svgIcon(def[2], 16), el('span', { class: 'sg-tab-label' }, [def[1]])];
 			if (def[0] === 'connections') parts.push(connBadge);
 			var btn = el('button', {
 				type: 'button', role: 'tab', class: 'sg-tab',
@@ -313,15 +369,38 @@ return view.extend({
 			return btn;
 		}));
 
-		var header = el('div', { class: 'sg-header' }, [
+		var rail = el('aside', { class: 'sg-rail' }, [
 			el('div', { class: 'sg-brand' }, [
-				el('div', { class: 'sg-logo' }, [sgIcons.svgIcon('logo', 32)]),
-				el('div', {}, [
-					el('div', { class: 'sg-brand-title' }, ['Singetica', statusBadge]),
-					metaBadges
+				el('div', { class: 'sg-logo' }, [sgIcons.svgIcon('logo', 26)]),
+				el('div', { class: 'sg-brand-copy' }, [
+					el('div', { class: 'sg-brand-name' }, ['Singetica']),
+					brandState
 				])
 			]),
-			headerActions
+			nav,
+			el('div', { class: 'sg-rail-foot' }, [railModeSlot, railMeta])
+		]);
+
+		var topbar = el('header', { class: 'sg-topbar' }, [
+			el('div', { class: 'sg-topbar-left' }, [
+				el('div', { class: 'sg-mobile-brand' }, [
+					el('div', { class: 'sg-logo', style: 'width:24px;height:24px;' }, [sgIcons.svgIcon('logo', 22)]),
+					el('span', { class: 'sg-brand-name', style: 'font-size:var(--sg-text-base);' }, ['Singetica']),
+					mobileState
+				]),
+				pageTitle
+			]),
+			topbarActions
+		]);
+
+		var content = el('main', { class: 'sg-content' }, [
+			panes.overview, panes.metrics, panes.proxies, panes.hosts,
+			panes.geobases, panes.connections, panes.diagnostics, panes.config
+		]);
+
+		var shell = el('div', { class: 'sg-shell' }, [
+			rail,
+			el('div', { class: 'sg-main' }, [topbar, pendingBanner, content])
 		]);
 
 		var cssLinks = CSS_FILES.map(function(file) {
@@ -350,11 +429,7 @@ return view.extend({
 			return p;
 		}, 3);
 
-		return el('div', { class: 'sg-root' }, cssLinks.concat([
-			header, nav,
-			panes.overview, panes.metrics, panes.proxies, panes.hosts,
-			panes.geobases, panes.connections, panes.diagnostics, panes.config
-		]));
+		return el('div', { class: 'sg-root' }, cssLinks.concat([shell]));
 	},
 
 	handleSave: null,

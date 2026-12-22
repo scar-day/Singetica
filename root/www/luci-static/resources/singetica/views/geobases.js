@@ -29,7 +29,7 @@ return baseclass.extend({
 				sgDom.notice('Геобаза сохранена и применена.');
 			}
 			else {
-				sgDom.notice('Геобаза проверена (sing-box check) и сохранена. Нажмите «Применить профиль» вверху для запуска.');
+				sgDom.notice('Геобаза проверена (sing-box check) и сохранена. Нажмите «Применить» вверху для запуска.');
 			}
 			await ctx.refreshStatus();
 			render();
@@ -93,7 +93,7 @@ return baseclass.extend({
 				return el('option', { value: iv, selected: (installedRs?.update_interval || '1d') === iv }, [iv]);
 			}));
 
-			var checkStatus = el('span', { class: 'sg-muted', style: 'font-size:0.8rem;' });
+			var checkStatus = el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' });
 			var checkBtn = el('button', {
 				type: 'button', class: 'sg-btn sg-btn-sm',
 				click: async function() {
@@ -101,12 +101,12 @@ return baseclass.extend({
 					if (!u) return;
 					checkBtn.disabled = true;
 					checkStatus.className = 'sg-muted';
-					checkStatus.textContent = 'Проверка на роутере...';
+					checkStatus.textContent = 'Проверка на роутере…';
 					try {
 						var res = sgRpc.checked(await sgRpc.calls.checkUrl(u));
 						if (res.ok) {
 							checkStatus.className = 'sg-pill sg-pill-ok';
-							checkStatus.textContent = 'HTTP ' + res.status + (res.size_bytes != null ? (' · ' + sgFmt.formatBytes(res.size_bytes)) : '');
+							checkStatus.textContent = 'HTTP ' + res.status + (res.size_bytes != null ? (', ' + sgFmt.formatBytes(res.size_bytes)) : '');
 						}
 						else {
 							checkStatus.className = 'sg-pill sg-pill-bad';
@@ -124,7 +124,7 @@ return baseclass.extend({
 			}, ['Проверить URL']);
 
 			var policySel = el('select', { class: 'sg-select' }, [
-				el('option', { value: 'route', selected: initPolicy === 'route' }, ['Направить в Outbound (Прокси / Direct)']),
+				el('option', { value: 'route', selected: initPolicy === 'route' }, ['Направить в outbound (прокси / direct)']),
 				el('option', { value: 'reject', selected: initPolicy === 'reject' }, ['Блокировать трафик (reject)']),
 				el('option', { value: 'none', selected: initPolicy === 'none' }, ['Только подключить базу (без правила)'])
 			]);
@@ -133,11 +133,11 @@ return baseclass.extend({
 			}));
 			var srcCidrIn = el('input', {
 				type: 'text', class: 'sg-input sg-mono',
-				placeholder: 'Для всех LAN-устройств (или укажите IP, напр. 192.168.1.218/32)',
+				placeholder: 'Все LAN-устройства (или 192.168.1.218/32)',
 				value: (usage.primary?.source_ip_cidr || []).join(', ')
 			});
 			var lanPicker = el('select', { class: 'sg-select' }, [
-				el('option', { value: '' }, ['+ Выбрать устройство LAN...'])
+				el('option', { value: '' }, ['Выбрать устройство LAN…'])
 			].concat((ctx.getCachedHosts() || []).map(function(h) {
 				return el('option', { value: sgFmt.normalizeCidr(h.ip) }, [(h.hostname ? h.hostname + ' — ' : '') + h.ip]);
 			})));
@@ -155,13 +155,13 @@ return baseclass.extend({
 			var fakeCb = el('input', { type: 'checkbox', checked: fakeInit });
 			var invertCb = el('input', { type: 'checkbox', checked: !!usage.primary?.invert });
 
-			var outField = el('div', { class: 'sg-field' }, [el('label', {}, ['Целевой Outbound']), outboundSel]);
+			var outField = el('div', { class: 'sg-field' }, [el('label', {}, ['Целевой outbound']), outboundSel]);
 			var srcField = el('div', { class: 'sg-field' }, [
 				el('label', {}, ['Ограничить LAN-устройствами (необязательно)']),
 				srcCidrIn,
 				(ctx.getCachedHosts() || []).length ? lanPicker : null
 			].filter(Boolean));
-			var invertPill = el('label', { class: 'sg-check-pill' }, [invertCb, 'Всё, КРОМЕ этой геобазы (invert)']);
+			var invertPill = el('label', { class: 'sg-check-pill' }, [invertCb, 'Всё, кроме этой геобазы (invert)']);
 			var fakePill = fakeTag ? el('label', { class: 'sg-check-pill' }, [fakeCb, 'Добавить в FakeIP DNS (' + fakeTag + ')']) : null;
 			var syncVis = function() {
 				outField.hidden = policySel.value !== 'route';
@@ -179,7 +179,7 @@ return baseclass.extend({
 			syncVis();
 
 			var infoNotice = usage.primary?.shared
-				? el('div', { class: 'sg-pill sg-pill-warn', style: 'margin-bottom:10px;white-space:normal;' }, [
+				? el('div', { class: 'sg-pill sg-pill-warn', style: 'margin-bottom:var(--sg-sp-sm);white-space:normal;' }, [
 					'Сейчас эта база входит в составное правило профиля. При сохранении для неё будет создано отдельное приоритетное правило.'
 				])
 				: null;
@@ -187,7 +187,7 @@ return baseclass.extend({
 			sgDom.showModal(
 				(installedRs ? 'Настроить геобазу: ' : 'Подключить геобазу: ') + (preset?.name || installedRs?.tag || 'Своя'),
 				[
-					preset?.desc ? el('p', { class: 'sg-muted', style: 'margin:0 0 10px;' }, [preset.desc]) : null,
+					preset?.desc ? el('p', { class: 'sg-muted', style: 'margin:0 0 var(--sg-sp-sm);font-size:var(--sg-text-sm);' }, [preset.desc]) : null,
 					infoNotice,
 					el('div', { class: 'sg-form-grid' }, [
 						el('div', { class: 'sg-field' }, [el('label', {}, ['Тег базы (tag)']), tagIn]),
@@ -239,9 +239,9 @@ return baseclass.extend({
 			}
 
 			var modeSel = el('select', { class: 'sg-select' }, [
-				el('option', { value: 'rules', selected: summary.mode === 'rules' }, ['По спискам (Direct по умолчанию)']),
+				el('option', { value: 'rules', selected: summary.mode === 'rules' }, ['По спискам (direct по умолчанию)']),
 				el('option', { value: 'all', selected: summary.mode === 'all' }, ['Всё через прокси (без геобаз)']),
-				el('option', { value: 'all_except', selected: summary.mode === 'all_except' }, ['Всё через прокси, КРОМЕ выбранных…'])
+				el('option', { value: 'all_except', selected: summary.mode === 'all_except' }, ['Всё через прокси, кроме выбранных…'])
 			]);
 			var initProxy = !summary.isFinalDirect ? summary.finalOutbound : (cats.groups[0]?.tag || cats.nodes[0]?.tag || '');
 			var proxySel = el('select', { class: 'sg-select' }, proxyTargets.map(function(o) {
@@ -275,12 +275,12 @@ return baseclass.extend({
 			});
 
 			var proxyField = el('div', { class: 'sg-field' }, [el('label', {}, ['Целевой прокси (route.final)']), proxySel]);
-			var privateWrap = el('div', { style: 'margin: 6px 0 10px;' }, [
+			var privateWrap = el('div', { style: 'margin:6px 0 var(--sg-sp-sm);' }, [
 				el('label', { class: 'sg-check-pill' }, [privateCb, 'Оставить локальные подсети напрямую (ip_is_private)'])
 			]);
 			var exceptBox = el('div', {}, [
-				el('div', { class: 'sg-field' }, [el('label', {}, ['Пустить напрямую (КРОМЕ) — геобазы']), bypassChecks]),
-				el('div', { class: 'sg-field' }, [el('label', {}, ['Пустить напрямую (КРОМЕ) — домены (domain_suffix)']), domainsIn])
+				el('div', { class: 'sg-field' }, [el('label', {}, ['Напрямую (кроме) — геобазы']), bypassChecks]),
+				el('div', { class: 'sg-field' }, [el('label', {}, ['Напрямую (кроме) — домены (domain_suffix)']), domainsIn])
 			]);
 
 			var syncMode = function() {
@@ -292,8 +292,8 @@ return baseclass.extend({
 			modeSel.addEventListener('change', syncMode);
 			syncMode();
 
-			sgDom.showModal('Режим маршрутизации (Всё / Кроме)', [
-				el('p', { class: 'sg-muted', style: 'margin:0 0 10px;' }, [
+			sgDom.showModal('Режим маршрутизации (всё / кроме)', [
+				el('p', { class: 'sg-muted', style: 'margin:0 0 var(--sg-sp-sm);font-size:var(--sg-text-sm);' }, [
 					'Управляет глобальным маршрутом по умолчанию (route.final) и исключениями прямого доступа (direct).'
 				]),
 				el('div', { class: 'sg-form-grid' }, [
@@ -328,8 +328,8 @@ return baseclass.extend({
 				type: 'text', class: 'sg-input sg-grow sg-mono',
 				placeholder: 'Например: nvidia, paypal, zoom, de, ua, steam'
 			});
-			var preview = el('div', { class: 'sg-mono sg-muted', style: 'font-size:0.78rem;overflow-wrap:anywhere;margin-bottom:8px;' });
-			var statusLine = el('div', { style: 'margin-bottom:10px;' });
+			var preview = el('div', { class: 'sg-mono sg-muted', style: 'font-size:var(--sg-text-xs);overflow-wrap:anywhere;margin-bottom:var(--sg-sp-xs);' });
+			var statusLine = el('div', { style: 'margin-bottom:var(--sg-sp-sm);' });
 
 			var buildUrl = function() {
 				var slug = slugIn.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -344,7 +344,12 @@ return baseclass.extend({
 			syncPreview();
 
 			var backdrop = el('div', { class: 'sg-modal-backdrop' });
-			var close = function() { backdrop.remove(); };
+			var onKey = function(ev) { if (ev.key === 'Escape') close(); };
+			var close = function() {
+				document.removeEventListener('keydown', onKey);
+				backdrop.remove();
+			};
+			document.addEventListener('keydown', onKey);
 			backdrop.addEventListener('click', function(ev) { if (ev.target === backdrop) close(); });
 
 			var testBtn = el('button', {
@@ -353,7 +358,7 @@ return baseclass.extend({
 					var u = buildUrl();
 					if (!u) return;
 					testBtn.disabled = true;
-					statusLine.replaceChildren(el('span', { class: 'sg-pill' }, ['Проверка на роутере...']));
+					statusLine.replaceChildren(el('span', { class: 'sg-pill' }, ['Проверка на роутере…']));
 					try {
 						var res = sgRpc.checked(await sgRpc.calls.checkUrl(u));
 						statusLine.replaceChildren(el('span', { class: 'sg-pill ' + (res.ok ? 'sg-pill-ok' : 'sg-pill-bad') }, [
@@ -390,15 +395,15 @@ return baseclass.extend({
 						desc: 'Пользовательский набор правил из репозитория MetaCubeX/meta-rules-dat.'
 					}, null);
 				}
-			}, ['Настроить маршрутизацию →']);
+			}, ['Настроить маршрутизацию']);
 
-			var modal = el('div', { class: 'sg-modal', role: 'dialog', 'aria-modal': 'true' }, [
+			var modal = el('div', { class: 'sg-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Конструктор геобаз MetaCubeX' }, [
 				el('div', { class: 'sg-modal-head' }, [
 					el('h3', {}, ['Конструктор геобаз MetaCubeX']),
-					el('button', { type: 'button', class: 'sg-btn sg-btn-sm', click: close }, ['✕'])
+					el('button', { type: 'button', class: 'sg-btn sg-btn-sm sg-btn-ghost sg-btn-icon', 'aria-label': 'Закрыть', click: close }, [sgIcons.svgIcon('close', 16)])
 				]),
-				el('p', { class: 'sg-muted', style: 'margin:0 0 10px;' }, [
-					'Выберите тип (geosite или geoip) и введите название списка (например steam, nvidia, paypal, ua, us). Проверьте наличие файла прямо с роутера и перейдите к настройке маршрутизации.'
+				el('p', { class: 'sg-muted', style: 'margin:0 0 var(--sg-sp-sm);font-size:var(--sg-text-sm);' }, [
+					'Выберите тип (geosite или geoip) и введите название списка (steam, nvidia, paypal, ua, us). Проверьте файл прямо с роутера и перейдите к маршрутизации.'
 				]),
 				el('div', { class: 'sg-form-grid' }, [
 					el('div', { class: 'sg-field' }, [el('label', {}, ['Тип базы']), kindSel]),
@@ -407,7 +412,7 @@ return baseclass.extend({
 				preview,
 				statusLine,
 				el('div', { class: 'sg-modal-foot' }, [
-					el('button', { type: 'button', class: 'sg-btn', click: close }, ['Отмена']),
+					el('button', { type: 'button', class: 'sg-btn sg-btn-ghost', click: close }, ['Отмена']),
 					testBtn,
 					nextBtn
 				])
@@ -426,13 +431,13 @@ return baseclass.extend({
 					statusPill = el('span', { class: 'sg-pill sg-pill-info' }, ['Только база']);
 				}
 				else if (usage.primary.action === 'reject') {
-					statusPill = el('span', { class: 'sg-pill sg-pill-bad' }, [usage.primary.invert ? 'КРОМЕ: Блокировка' : 'Блокировка']);
+					statusPill = el('span', { class: 'sg-pill sg-pill-bad' }, [usage.primary.invert ? 'Кроме: блок' : 'Блокировка']);
 				}
 				else {
-					statusPill = el('span', { class: 'sg-pill sg-pill-ok' }, [(usage.primary.invert ? 'КРОМЕ → ' : '→ ') + sgFmt.displayName(usage.primary.outbound)]);
+					statusPill = el('span', { class: 'sg-pill sg-pill-ok' }, [(usage.primary.invert ? 'Кроме: ' : '') + sgFmt.displayName(usage.primary.outbound)]);
 				}
 				if (usage.primary?.invert)
-					extraPills.push(el('span', { class: 'sg-tag' }, ['КРОМЕ (invert)']));
+					extraPills.push(el('span', { class: 'sg-tag' }, ['Invert']));
 				if (usage.fakeip)
 					extraPills.push(el('span', { class: 'sg-tag' }, ['FakeIP']));
 				if (usage.primary?.source_ip_cidr?.length)
@@ -441,18 +446,20 @@ return baseclass.extend({
 					extraPills.push(el('span', { class: 'sg-tag' }, ['Обн. ' + installedRs.update_interval]));
 			}
 
-			return el('div', { class: 'sg-geo-card' + (installedRs ? ' installed' : '') }, [
-				el('div', { class: 'sg-host-top' }, [
-					el('div', {}, [
-						el('div', { class: 'sg-geo-title' }, [title]),
-						el('div', { class: 'sg-geo-sub' }, subMeta)
-					]),
-					statusPill
+			return el('article', { class: 'sg-geo-card' + (installedRs ? ' installed' : '') }, [
+				el('div', { style: 'display:flex;flex-direction:column;gap:8px;' }, [
+					el('div', { class: 'sg-host-top' }, [
+						el('div', { style: 'min-width:0;' }, [
+							el('div', { class: 'sg-geo-title' }, [title]),
+							el('div', { class: 'sg-geo-sub' }, subMeta)
+						]),
+						statusPill
+					].filter(Boolean)),
+					desc ? el('div', { class: 'sg-geo-desc' }, [desc]) : null,
+					installedRs ? el('div', { class: 'sg-inline-meta' }, [
+						el('span', { class: 'sg-tag sg-mono' }, [installedRs.tag])
+					].concat(extraPills)) : null
 				].filter(Boolean)),
-				desc ? el('div', { class: 'sg-muted', style: 'font-size:0.8rem;' }, [desc]) : null,
-				installedRs ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;' }, [
-					el('span', { class: 'sg-tag sg-mono' }, [installedRs.tag])
-				].concat(extraPills)) : null,
 				el('div', { class: 'sg-host-actions' }, [
 					installedRs ? el('button', {
 						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-danger',
@@ -460,20 +467,20 @@ return baseclass.extend({
 							try { await persistProfile(sgProfile.removeGeobase(currentProfile(), installedRs.tag), false); }
 							catch (err) { sgDom.notice(err.message, 'error'); }
 						}
-					}, [sgIcons.svgIcon('trash', 13), 'Удалить']) : el('span', { class: 'sg-muted', style: 'font-size:0.76rem;' }, ['Не подключена']),
+					}, [sgIcons.svgIcon('trash', 13), 'Удалить']) : el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, ['Не подключена']),
 					el('button', {
 						type: 'button',
-						class: 'sg-btn sg-btn-sm ' + (installedRs ? '' : 'sg-btn-primary'),
+						class: 'sg-btn sg-btn-sm',
 						click: function() { openConfigureModal(preset, installedRs); }
 					}, [installedRs ? 'Настроить' : 'Подключить'])
 				])
-			].filter(Boolean));
+			]);
 		}
 
 		function render() {
 			var profile = currentProfile();
 			if (!profile) {
-				wrap.replaceChildren(el('div', { class: 'sg-card sg-muted' }, ['Загрузка профиля роутера...']));
+				wrap.replaceChildren(el('div', { class: 'sg-empty' }, ['Загрузка профиля роутера…']));
 				return;
 			}
 			var installedList = profile.route?.rule_set || [];
@@ -493,7 +500,7 @@ return baseclass.extend({
 				}
 				cards.push(renderCard(
 					item.name,
-					[el('span', { class: 'sg-tag' }, [item.kind.toUpperCase()]), el('span', { class: 'sg-tag' }, [item.src]), el('span', { class: 'sg-muted' }, [geobaseCatalog.catLabel(item.cat)])],
+					[el('span', { class: 'sg-tag' }, [item.kind]), el('span', { class: 'sg-tag' }, [item.src]), el('span', { class: 'sg-muted' }, [geobaseCatalog.catLabel(item.cat)])],
 					item.desc,
 					inst,
 					item,
@@ -507,7 +514,7 @@ return baseclass.extend({
 					if (q && (rs.tag + ' ' + (rs.url || rs.path || '')).toLowerCase().indexOf(q) < 0) return;
 					cards.push(renderCard(
 						rs.tag,
-						[el('span', { class: 'sg-tag' }, [(rs.format || 'binary').toUpperCase()]), el('span', { class: 'sg-tag' }, ['Профиль'])],
+						[el('span', { class: 'sg-tag' }, [rs.format || 'binary']), el('span', { class: 'sg-tag' }, ['Профиль'])],
 						rs.url || rs.path || '',
 						rs,
 						{ name: rs.tag, url: rs.url || rs.path, defPolicy: 'route' },
@@ -520,14 +527,15 @@ return baseclass.extend({
 				el('input', {
 					type: 'search', class: 'sg-input sg-grow',
 					'data-sg-focus': 'geo-search',
-					placeholder: 'Поиск геобазы (steam, discord, games, ru, geoip...)',
+					'aria-label': 'Поиск геобазы',
+					placeholder: 'Поиск геобазы (steam, discord, games, ru, geoip…)',
 					value: searchQuery,
 					input: function(ev) { searchQuery = ev.target.value; render(); }
 				}),
 				el('button', {
 					type: 'button', class: 'sg-btn',
 					click: openMetaCubeXBuilder
-				}, [sgIcons.svgIcon('plus', 14), 'Конструктор MetaCubeX']),
+				}, [sgIcons.svgIcon('sliders', 14), 'Конструктор MetaCubeX']),
 				el('button', {
 					type: 'button', class: 'sg-btn sg-btn-primary',
 					click: function() { openConfigureModal(null, null); }
@@ -546,37 +554,37 @@ return baseclass.extend({
 
 			var summary = sgProfile.getRoutingModeSummary(profile);
 			var modeText = summary.mode === 'rules'
-				? 'По спискам (Direct)'
-				: ((summary.mode === 'all_except' ? 'Всё, КРОМЕ… → ' : 'Всё через прокси → ') + sgFmt.displayName(summary.finalOutbound));
+				? 'По спискам (direct)'
+				: ((summary.mode === 'all_except' ? 'Всё, кроме… ' : 'Всё через прокси: ') + sgFmt.displayName(summary.finalOutbound));
 			var modeCls = summary.mode === 'rules' ? 'sg-pill-info' : 'sg-pill-ok';
 			var modeTags = [];
 			if (!summary.isFinalDirect && summary.hasPrivateBypass)
-				modeTags.push(el('span', { class: 'sg-tag' }, ['Приватные IP → Direct']));
+				modeTags.push(el('span', { class: 'sg-tag' }, ['Приватные IP напрямую']));
 			summary.directRuleSets.forEach(function(tag) {
 				modeTags.push(el('span', { class: 'sg-tag sg-mono' }, ['Кроме: ' + tag]));
 			});
 			if (summary.directDomains.length)
 				modeTags.push(el('span', { class: 'sg-tag' }, ['Домены-исключения: ' + summary.directDomains.length]));
 
-			var modeCard = el('div', { class: 'sg-card', style: 'margin-bottom:12px;' }, [
-				el('div', { class: 'sg-card-title', style: 'margin-bottom:6px;' }, [
-					el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-						el('span', {}, ['Режим маршрутизации']),
+			var modeCard = el('section', { class: 'sg-mode-banner' }, [
+				el('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:0;' }, [
+					el('div', { class: 'sg-inline-meta', style: 'gap:8px;' }, [
+						el('h2', { style: 'font-size:var(--sg-text-base);font-weight:600;' }, ['Режим маршрутизации']),
 						el('span', { class: 'sg-pill ' + modeCls }, [modeText])
 					]),
-					el('button', {
-						type: 'button', class: 'sg-btn sg-btn-sm sg-btn-primary',
-						click: openRoutingModeModal
-					}, ['Настроить режим (Всё / Кроме)'])
+					modeTags.length
+						? el('div', { class: 'sg-inline-meta' }, modeTags)
+						: el('div', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, ['Трафик без совпадений в правилах идёт через: ' + sgFmt.displayName(summary.finalOutbound)])
 				]),
-				modeTags.length
-					? el('div', { style: 'display:flex;flex-wrap:wrap;gap:5px;' }, modeTags)
-					: el('div', { class: 'sg-muted', style: 'font-size:0.8rem;' }, ['Трафик без совпадений в правилах идёт через: ' + sgFmt.displayName(summary.finalOutbound)])
+				el('button', {
+					type: 'button', class: 'sg-btn',
+					click: openRoutingModeModal
+				}, [sgIcons.svgIcon('sliders', 14), 'Настроить режим'])
 			]);
 
 			var grid = cards.length
 				? el('div', { class: 'sg-geo-grid' }, cards)
-				: el('div', { class: 'sg-card sg-muted' }, ['Подходящие геобазы не найдены. Попробуйте «Конструктор MetaCubeX» или добавьте свой URL.']);
+				: el('div', { class: 'sg-empty' }, ['Подходящие геобазы не найдены. Попробуйте «Конструктор MetaCubeX» или добавьте свой URL.']);
 
 			sgDom.replacePreservingFocus(wrap, [modeCard, toolbar, catBar, grid]);
 		}

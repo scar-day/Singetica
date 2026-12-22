@@ -7,7 +7,15 @@ function el(tag, attrs, children) {
 	return sgDom.el(tag, attrs, children);
 }
 
-var PALETTE = ['#10b981', '#6366f1', '#f59e0b', '#06b6d4', '#ec4899', '#8b5cf6', '#14b8a6', '#94a3b8'];
+/* Single-pigment Ultraviolet ramp (data-viz.md) */
+var PALETTE = [
+	'var(--sg-series-1)',
+	'var(--sg-series-2)',
+	'var(--sg-series-3)',
+	'var(--sg-series-4)',
+	'var(--sg-series-5)',
+	'var(--sg-series-6)'
+];
 
 function monotonicPath(pts, topY, botY) {
 	var n = pts.length;
@@ -50,10 +58,10 @@ function renderAreaChart(opts) {
 	if (samples.length === 1) samples.push(samples[0]);
 
 	var w = opts.width || 680;
-	var h = opts.height || 175;
-	var padR = 12;
-	var padT = 12;
-	var padB = 14;
+	var h = opts.height || 170;
+	var padR = 10;
+	var padT = 10;
+	var padB = 12;
 	var plotH = h - padT - padB;
 	var botY = padT + plotH;
 	var series = opts.series || [];
@@ -68,7 +76,7 @@ function renderAreaChart(opts) {
 	});
 	maxVal *= 1.12;
 
-	var ticks = 4;
+	var ticks = 3;
 	var tickLabels = [];
 	var maxLabelLen = 0;
 	for (var g = 0; g <= ticks; g++) {
@@ -76,7 +84,7 @@ function renderAreaChart(opts) {
 		tickLabels.push(lbl);
 		if (lbl.length > maxLabelLen) maxLabelLen = lbl.length;
 	}
-	var padL = Math.max(78, Math.ceil(maxLabelLen * 7.5) + 18);
+	var padL = Math.max(76, Math.ceil(maxLabelLen * 7.2) + 16);
 	var plotW = w - padL - padR;
 
 	var defs = '';
@@ -85,8 +93,7 @@ function renderAreaChart(opts) {
 		var ratio = g / ticks;
 		var gy = (padT + plotH * (1 - ratio)).toFixed(1);
 		grid += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (w - padR) + '" y2="' + gy +
-			'" stroke="currentColor" stroke-opacity="' + (g === 0 ? '0.18' : '0.08') + '"' +
-			(g > 0 ? ' stroke-dasharray="4 4"' : '') + '/>';
+			'" stroke="' + (g === 0 ? 'var(--sg-chart-base)' : 'var(--sg-chart-grid)') + '" stroke-width="1"/>';
 		grid += '<text x="' + (padL - 10) + '" y="' + (Number(gy) + 3.5).toFixed(1) +
 			'" text-anchor="end" class="sg-chart-axis">' + tickLabels[g] + '</text>';
 	}
@@ -98,11 +105,12 @@ function renderAreaChart(opts) {
 
 	series.forEach(function(sr, si) {
 		var gid = 'sgG-' + (opts.id || 'c') + '-' + si;
-		defs += '<linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
-			'<stop offset="0%" stop-color="' + sr.color + '" stop-opacity="0.34"/>' +
-			'<stop offset="85%" stop-color="' + sr.color + '" stop-opacity="0.03"/>' +
-			'<stop offset="100%" stop-color="' + sr.color + '" stop-opacity="0"/>' +
-			'</linearGradient>';
+		if (si === 0) {
+			defs += '<linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
+				'<stop offset="0%" style="stop-color:' + sr.color + ';stop-opacity:0.20"/>' +
+				'<stop offset="100%" style="stop-color:' + sr.color + ';stop-opacity:0"/>' +
+				'</linearGradient>';
+		}
 
 		var pts = samples.map(function(s, idx) {
 			var x = padL + (idx / Math.max(1, samples.length - 1)) * plotW;
@@ -113,24 +121,25 @@ function renderAreaChart(opts) {
 		allCoords.push(pts);
 
 		var lp = monotonicPath(pts, padT, botY);
-		var ap = lp + ' L' + pts[pts.length - 1][0].toFixed(1) + ',' + botY.toFixed(1) +
-			' L' + pts[0][0].toFixed(1) + ',' + botY.toFixed(1) + ' Z';
-		areas += '<path d="' + ap + '" fill="url(#' + gid + ')"/>';
-		strokes += '<path d="' + lp + '" fill="none" stroke="' + sr.color + '" stroke-width="2.3" stroke-linecap="round" style="filter:drop-shadow(0 2px 6px ' + sr.color + '44)"/>';
+		if (si === 0) {
+			var ap = lp + ' L' + pts[pts.length - 1][0].toFixed(1) + ',' + botY.toFixed(1) +
+				' L' + pts[0][0].toFixed(1) + ',' + botY.toFixed(1) + ' Z';
+			areas += '<path d="' + ap + '" fill="url(#' + gid + ')"/>';
+		}
+		strokes += '<path d="' + lp + '" fill="none" stroke="' + sr.color + '" stroke-width="' + (si === 0 ? '2' : '1.6') + '" stroke-linecap="round"/>';
 
 		var last = pts[pts.length - 1];
-		dots += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4" fill="' + sr.color + '" class="sg-pulse-ring"/>';
-		dots += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.4" fill="' + sr.color + '" stroke="#fff" stroke-width="1.3"/>';
+		dots += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.2" fill="' + sr.color + '" stroke="var(--sg-surface)" stroke-width="1.5"/>';
 	});
 
 	var box = el('div', { class: 'sg-chart-box' });
 	var svgWrap = document.createElement('div');
-	svgWrap.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '">' +
+	svgWrap.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + (opts.label || 'График') + '">' +
 		'<defs>' + defs + '</defs>' +
 		grid + areas + strokes + dots +
-		'<line class="sg-hover-line" x1="0" y1="' + padT + '" x2="0" y2="' + botY + '" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="3 3" style="display:none"/>' +
+		'<line class="sg-hover-line" x1="0" y1="' + padT + '" x2="0" y2="' + botY + '" stroke="var(--sg-border-strong)" stroke-width="1" style="display:none"/>' +
 		series.map(function(sr, si) {
-			return '<circle class="sg-hover-dot-' + si + '" cx="0" cy="0" r="4.2" fill="' + sr.color + '" stroke="#fff" stroke-width="1.5" style="display:none"/>';
+			return '<circle class="sg-hover-dot-' + si + '" cx="0" cy="0" r="3.8" fill="' + sr.color + '" stroke="var(--sg-surface)" stroke-width="1.5" style="display:none"/>';
 		}).join('') +
 		'</svg>';
 	var svg = svgWrap.firstChild;
@@ -158,7 +167,7 @@ function renderAreaChart(opts) {
 				c.setAttribute('cy', allCoords[si][idx][1].toFixed(1));
 				c.style.display = '';
 			}
-			tipParts.push(el('span', { class: 'sg-num' }, [
+			tipParts.push(el('span', { class: 'sg-num sg-legend-item' }, [
 				el('span', { class: 'sg-legend-dot', style: 'background:' + sr.color + ';' }),
 				sr.label + ': ',
 				el('strong', {}, [formatY(Number(s[sr.key]) || 0)])
@@ -177,7 +186,7 @@ function renderAreaChart(opts) {
 		tip.hidden = true;
 	});
 
-	var foot = el('div', { class: 'sg-chart-foot sg-mono' }, [
+	var foot = el('div', { class: 'sg-chart-foot' }, [
 		el('span', {}, [fmtTime(samples[0].ts)]),
 		el('span', {}, [samples.length + ' точек']),
 		el('span', {}, [fmtTime(samples[samples.length - 1].ts)])
@@ -189,58 +198,47 @@ function renderAreaChart(opts) {
 	return box;
 }
 
+/* Stacked horizontal bar replaces donut chart (data-viz.md: parts of a whole) */
 function renderDonutChart(items, centerTitle, centerSub) {
 	var total = items.reduce(function(sum, it) { return sum + (it.rx || 0) + (it.tx || 0); }, 0);
-	var r = 54;
-	var cx = 76;
-	var cy = 76;
-	var circ = 2 * Math.PI * r;
-	var offset = 0;
-	var arcs = '';
+	var head = el('div', { style: 'display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;' }, [
+		el('span', { class: 'sg-kpi-val is-compact sg-num' }, [centerTitle || '0 Б']),
+		el('span', { class: 'sg-muted', style: 'font-size:var(--sg-text-xs);' }, [centerSub || ''])
+	]);
 
-	if (total <= 0) {
-		arcs = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="currentColor" stroke-opacity="0.12" stroke-width="18"/>';
-	}
-	else {
-		items.forEach(function(it, i) {
+	var bar = el('div', { class: 'sg-stack-bar', role: 'img', 'aria-label': 'Распределение трафика по направлениям' },
+		total > 0 ? items.map(function(it, i) {
 			var val = (it.rx || 0) + (it.tx || 0);
-			var len = (val / total) * circ;
-			var color = PALETTE[i % PALETTE.length];
-			arcs += '<circle class="sg-donut-arc" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + color +
-				'" stroke-width="18" stroke-dasharray="' + len.toFixed(2) + ' ' + (circ - len).toFixed(2) +
-				'" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
-			offset += len;
-		});
-	}
+			var pct = (val / total) * 100;
+			return el('div', {
+				class: 'sg-stack-seg',
+				title: sgFmt.displayName(it.name) + ': ' + Math.round(pct) + '%',
+				style: 'width:' + pct.toFixed(2) + '%;background:' + PALETTE[i % PALETTE.length] + ';'
+			});
+		}) : []
+	);
 
-	var svgBox = document.createElement('div');
-	svgBox.className = 'sg-donut-svg';
-	svgBox.innerHTML = '<svg viewBox="0 0 152 152">' + arcs +
-		'<text x="' + cx + '" y="' + (cy - 2) + '" text-anchor="middle" fill="currentColor" font-size="13" font-weight="700">' + centerTitle + '</text>' +
-		'<text x="' + cx + '" y="' + (cy + 14) + '" text-anchor="middle" class="sg-chart-axis">' + centerSub + '</text>' +
-		'</svg>';
-
-	var legend = el('div', { class: 'sg-donut-legend' }, items.length ? items.map(function(it, i) {
+	var list = el('div', { class: 'sg-dist-list' }, items.length ? items.map(function(it, i) {
 		var val = (it.rx || 0) + (it.tx || 0);
 		var pct = total > 0 ? Math.round((val / total) * 100) : 0;
-		return el('div', { class: 'sg-donut-item' }, [
-			el('div', { class: 'sg-donut-lbl', title: it.name }, [
+		return el('div', { class: 'sg-dist-row' }, [
+			el('div', { class: 'sg-dist-lbl', title: it.name }, [
 				el('span', { class: 'sg-swatch', style: 'background:' + PALETTE[i % PALETTE.length] + ';' }),
 				el('span', {}, [sgFmt.displayName(it.name)])
 			]),
-			el('div', { class: 'sg-num sg-muted', style: 'white-space:nowrap;' }, [
-				pct + '% · ' + sgFmt.formatBytes(val) + ' (' + it.conns + ')'
+			el('div', { class: 'sg-num sg-muted', style: 'white-space:nowrap;font-size:var(--sg-text-xs);' }, [
+				pct + '% (' + sgFmt.formatBytes(val) + ', ' + it.conns + ' соед.)'
 			])
 		]);
-	}) : [el('p', { class: 'sg-muted', style: 'margin:0;' }, ['Нет активных соединений'])]);
+	}) : [el('p', { class: 'sg-muted', style: 'font-size:var(--sg-text-sm);' }, ['Нет активных соединений.'])]);
 
-	return el('div', { class: 'sg-donut-wrap' }, [svgBox, legend]);
+	return el('div', {}, [head, bar, list]);
 }
 
 function meterColor(pct) {
-	if (pct >= 85) return '#ef4444';
-	if (pct >= 65) return '#f59e0b';
-	return '#10b981';
+	if (pct >= 85) return 'var(--sg-danger)';
+	if (pct >= 65) return 'var(--sg-warn)';
+	return 'var(--sg-accent)';
 }
 
 return baseclass.extend({

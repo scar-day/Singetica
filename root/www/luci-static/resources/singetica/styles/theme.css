@@ -1,93 +1,197 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Ultraviolet (deal 3/3, seed openwrt-router-proxy-dashboard-7f32·e0bf5813·2026-12-22·r0) · redesign: full
+ * nav: collapsible sidebar rail (desktop) + horizontal tab strip (mobile) · signature: unified hairline status & speed ribbon · states: loading, empty, error, full · ultraviolet: night+lavender · modes: light+dark
+ * axes: dark+light/geometric-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E5 S5 R5 V5 · weakest: P, router console favours calm operational utility over editorial argument; anchored entire visual system on Singetica's #5500fa violet mark with hairline-only surface ladder */
+
+:root {
+	/* Spacing scale (4px rhythm) */
+	--sg-sp-3xs: 2px;
+	--sg-sp-2xs: 4px;
+	--sg-sp-xs: 8px;
+	--sg-sp-sm: 12px;
+	--sg-sp-md: 16px;
+	--sg-sp-lg: 24px;
+	--sg-sp-xl: 36px;
+
+	/* Fixed app type scale (1.15 ratio) */
+	--sg-text-xs: 0.75rem;
+	--sg-text-sm: 0.8125rem;
+	--sg-text-md: 0.875rem;
+	--sg-text-base: 0.9375rem;
+	--sg-text-lg: 1.0625rem;
+	--sg-text-xl: 1.25rem;
+	--sg-text-2xl: 1.5rem;
+	--sg-text-kpi: 1.625rem;
+
+	/* Font families (offline-safe Cyrillic + Latin stack) */
+	--sg-font-sans: "Onest", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--sg-font-display: "Onest", "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--sg-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+	/* Radii (concentric) */
+	--sg-r-sm: 8px;
+	--sg-r-md: 12px;
+	--sg-r-lg: 16px;
+	--sg-r-pill: 999px;
+
+	/* Motion */
+	--sg-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--sg-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+	--sg-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	--sg-dur-micro: 120ms;
+	--sg-dur-short: 220ms;
+	--sg-dur-long: 340ms;
+
+	/* Shell dimensions & z-layers */
+	--sg-rail-w: 236px;
+	--sg-topbar-h: 62px;
+	--sg-container-max: 1440px;
+	--sg-z-base: 1;
+	--sg-z-raised: 10;
+	--sg-z-sticky: 200;
+	--sg-z-sticky-nav: 300;
+	--sg-z-modal: 9990;
+	--sg-z-tooltip: 600;
+
+	/* Dark colourway — Ultraviolet night (default) */
+	--sg-bg: oklch(14% 0.018 290);
+	--sg-rail-bg: oklch(16.5% 0.021 290);
+	--sg-surface: oklch(18.5% 0.023 290);
+	--sg-surface-2: oklch(22.5% 0.026 290);
+	--sg-surface-3: oklch(26.5% 0.03 290);
+	--sg-modal-bg: oklch(19.5% 0.024 290);
+	--sg-backdrop: oklch(8% 0.02 290 / 0.72);
+	--sg-hover: oklch(95% 0.02 295 / 0.055);
+	--sg-border: oklch(29% 0.032 290);
+	--sg-border-strong: oklch(53% 0.05 292);
+	--sg-text: oklch(93% 0.018 295);
+	--sg-text-2: oklch(81% 0.028 295);
+	--sg-muted: oklch(68% 0.036 295);
+
+	/* Single pigment accent (290deg violet, derived from Singetica logo #5500fa) */
+	--sg-accent: oklch(54% 0.22 290);
+	--sg-accent-deep: oklch(48% 0.22 290);
+	--sg-accent-ink: oklch(98% 0.008 295);
+	--sg-accent-text: oklch(82% 0.13 290);
+	--sg-accent-soft: oklch(28% 0.08 292);
+	--sg-accent-line: oklch(58% 0.18 290 / 0.55);
+	--sg-focus: oklch(70% 0.19 290);
+
+	/* State hues (restrained, high-contrast) */
+	--sg-ok: oklch(78% 0.14 158);
+	--sg-ok-soft: oklch(25% 0.05 158);
+	--sg-ok-line: oklch(62% 0.12 158 / 0.4);
+	--sg-warn: oklch(82% 0.14 78);
+	--sg-warn-soft: oklch(26% 0.06 72);
+	--sg-warn-line: oklch(72% 0.13 78 / 0.42);
+	--sg-danger: oklch(77% 0.16 26);
+	--sg-danger-soft: oklch(25% 0.06 26);
+	--sg-danger-line: oklch(66% 0.15 26 / 0.42);
+
+	/* Single-pigment data visualisation ramp (data-viz.md) */
+	--sg-series-1: oklch(68% 0.2 290);
+	--sg-series-2: oklch(66% 0.045 295);
+	--sg-series-3: oklch(54% 0.14 290);
+	--sg-series-4: oklch(78% 0.11 290);
+	--sg-series-5: oklch(58% 0.06 260);
+	--sg-series-6: oklch(50% 0.04 300);
+	--sg-chart-grid: oklch(92% 0.02 295 / 0.1);
+	--sg-chart-base: oklch(92% 0.02 295 / 0.22);
+
+	/* Terminal / logs & browser chrome */
+	--sg-logs-bg: oklch(11.5% 0.015 290);
+	--sg-logs-fg: oklch(88% 0.02 295);
+	--sg-tooltip-bg: oklch(21% 0.025 290);
+	--sg-tooltip-fg: oklch(94% 0.015 295);
+	--sg-shadow-modal: 0 24px 48px oklch(6% 0.02 290 / 0.6);
+	--sg-shadow-raised: none;
+	--sg-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239b95ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	--sg-selection-bg: oklch(54% 0.22 290 / 0.35);
+
+	/* Standard role aliases */
+	--color-paper: var(--sg-bg);
+	--color-paper-2: var(--sg-surface);
+	--color-paper-3: var(--sg-surface-2);
+	--color-ink: var(--sg-text);
+	--color-ink-2: var(--sg-text-2);
+	--color-muted: var(--sg-muted);
+	--color-rule: var(--sg-border);
+	--color-rule-2: var(--sg-border-strong);
+	--color-accent: var(--sg-accent);
+	--color-accent-ink: var(--sg-accent-ink);
+	--color-focus: var(--sg-focus);
+}
+
+/* Light colourway — Ultraviolet lavender */
+[data-sg-scheme="light"],
+[data-theme="light"],
+[data-darkmode="false"] {
+	--sg-bg: oklch(96.5% 0.012 295);
+	--sg-rail-bg: oklch(93.5% 0.02 295);
+	--sg-surface: oklch(93.5% 0.018 295);
+	--sg-surface-2: oklch(90.2% 0.025 295);
+	--sg-surface-3: oklch(86.5% 0.03 295);
+	--sg-modal-bg: oklch(98% 0.006 295);
+	--sg-backdrop: oklch(18% 0.03 295 / 0.42);
+	--sg-hover: oklch(22% 0.04 295 / 0.055);
+	--sg-border: oklch(84% 0.028 295);
+	--sg-border-strong: oklch(56% 0.06 295);
+	--sg-text: oklch(19% 0.025 295);
+	--sg-text-2: oklch(31% 0.032 295);
+	--sg-muted: oklch(42% 0.042 295);
+
+	--sg-accent: oklch(48% 0.25 290);
+	--sg-accent-deep: oklch(41% 0.23 290);
+	--sg-accent-ink: oklch(98% 0.008 295);
+	--sg-accent-text: oklch(40% 0.22 290);
+	--sg-accent-soft: oklch(90% 0.06 292);
+	--sg-accent-line: oklch(48% 0.22 290 / 0.42);
+	--sg-focus: oklch(48% 0.25 290);
+
+	--sg-ok: oklch(36% 0.12 158);
+	--sg-ok-soft: oklch(92% 0.04 158);
+	--sg-ok-line: oklch(47% 0.13 158 / 0.36);
+	--sg-warn: oklch(41% 0.12 65);
+	--sg-warn-soft: oklch(93% 0.05 80);
+	--sg-warn-line: oklch(54% 0.15 72 / 0.38);
+	--sg-danger: oklch(42% 0.17 26);
+	--sg-danger-soft: oklch(93% 0.04 26);
+	--sg-danger-line: oklch(50% 0.19 26 / 0.36);
+
+	--sg-series-1: oklch(48% 0.25 290);
+	--sg-series-2: oklch(52% 0.06 295);
+	--sg-series-3: oklch(38% 0.15 290);
+	--sg-series-4: oklch(64% 0.13 290);
+	--sg-series-5: oklch(46% 0.06 260);
+	--sg-series-6: oklch(60% 0.04 300);
+	--sg-chart-grid: oklch(24% 0.03 295 / 0.09);
+	--sg-chart-base: oklch(24% 0.03 295 / 0.22);
+
+	--sg-logs-bg: oklch(17% 0.02 290);
+	--sg-logs-fg: oklch(90% 0.02 295);
+	--sg-tooltip-bg: oklch(98.5% 0.005 295);
+	--sg-tooltip-fg: oklch(19% 0.025 295);
+	--sg-shadow-modal: 0 20px 44px oklch(18% 0.03 295 / 0.18);
+	--sg-shadow-raised: 0 1px 2px oklch(18% 0.02 295 / 0.06);
+	--sg-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235c5670' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	--sg-selection-bg: oklch(48% 0.25 290 / 0.2);
+}
+
 .sg-root,
 .sg-modal-backdrop {
-	--sg-bg: var(--background-color-high, #222222);
-	--sg-card: #292929;
-	--sg-card-2: #323232;
-	--sg-modal-bg: #262626;
-	--sg-hover: rgba(255, 255, 255, 0.06);
-	--sg-border: var(--border-color-medium, #3e3e3e);
-	--sg-border-strong: var(--border-color-high, #565656);
-	--sg-text: var(--text-color-highest, #f0f0f0);
-	--sg-muted: #a3a3a3;
-	--sg-accent: var(--success-color-high, #10b981);
-	--sg-accent-soft: rgba(16, 185, 129, 0.14);
-	--sg-accent-2: var(--primary-color-high, #4da1c0);
-	--sg-accent-2-soft: rgba(77, 161, 192, 0.16);
-	--sg-warn: #f59e0b;
-	--sg-warn-soft: rgba(245, 158, 11, 0.15);
-	--sg-danger: #ef4444;
-	--sg-danger-soft: rgba(239, 68, 68, 0.15);
-	--sg-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
-	--sg-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.30);
-	--sg-logs-bg: #181818;
-	--sg-logs-fg: #e5e5e5;
-	--sg-tooltip-bg: rgba(28, 28, 28, 0.94);
-	--sg-tooltip-fg: #f5f5f5;
-	font-family: var(--font-sans, inherit);
-	font-size: 14px;
-	line-height: 1.45;
+	font-family: var(--sg-font-sans);
+	font-size: var(--sg-text-md);
+	font-weight: 400;
+	line-height: 1.5;
 	color: var(--sg-text);
 	color-scheme: dark;
 }
 
-:root[data-sg-scheme="light"] .sg-root,
-:root[data-sg-scheme="light"] .sg-modal-backdrop,
-:root[data-theme="light"] .sg-root,
-:root[data-theme="light"] .sg-modal-backdrop,
-:root[data-darkmode="false"] .sg-root,
-:root[data-darkmode="false"] .sg-modal-backdrop {
-	--sg-bg: var(--background-color-low, #f3f4f6);
-	--sg-card: var(--background-color-high, #ffffff);
-	--sg-card-2: var(--background-color-medium, #f6f7f9);
-	--sg-modal-bg: var(--background-color-high, #ffffff);
-	--sg-hover: rgba(15, 23, 42, 0.05);
-	--sg-border: var(--border-color-medium, #dcdcdc);
-	--sg-border-strong: var(--border-color-high, #bdbdbd);
-	--sg-text: var(--text-color-highest, #1f2937);
-	--sg-muted: #64748b;
-	--sg-accent: #059669;
-	--sg-accent-soft: rgba(5, 150, 105, 0.11);
-	--sg-accent-2: var(--primary-color-high, #1976d2);
-	--sg-accent-2-soft: rgba(25, 118, 210, 0.10);
-	--sg-warn: #d97706;
-	--sg-warn-soft: rgba(217, 119, 6, 0.12);
-	--sg-danger: #dc2626;
-	--sg-danger-soft: rgba(220, 38, 38, 0.10);
-	--sg-shadow: 0 1px 4px rgba(15, 23, 42, 0.07);
-	--sg-shadow-hover: 0 6px 16px rgba(15, 23, 42, 0.10);
-	--sg-logs-bg: #1e1e1e;
-	--sg-logs-fg: #e5e7eb;
-	--sg-tooltip-bg: rgba(255, 255, 255, 0.96);
-	--sg-tooltip-fg: #111827;
+[data-sg-scheme="light"] .sg-root,
+[data-sg-scheme="light"] .sg-modal-backdrop,
+[data-theme="light"] .sg-root,
+[data-theme="light"] .sg-modal-backdrop,
+[data-darkmode="false"] .sg-root,
+[data-darkmode="false"] .sg-modal-backdrop {
 	color-scheme: light;
-}
-
-:root[data-sg-theme="proton2025"][data-sg-scheme="dark"] .sg-root,
-:root[data-sg-theme="proton2025"][data-sg-scheme="dark"] .sg-modal-backdrop {
-	--sg-bg: var(--proton-bg-solid, #0f1419);
-	--sg-card: var(--proton-card-solid, #161c26);
-	--sg-card-2: rgba(255, 255, 255, 0.04);
-	--sg-modal-bg: var(--proton-card-solid, #161c26);
-	--sg-hover: var(--proton-bg-hover, rgba(255, 255, 255, 0.07));
-	--sg-border: rgba(255, 255, 255, 0.10);
-	--sg-border-strong: rgba(255, 255, 255, 0.20);
-	--sg-text: var(--proton-fg, #f5f7fa);
-	--sg-muted: var(--proton-muted, #9299a8);
-	--sg-accent-2: var(--proton-accent, #5e9eff);
-	--sg-tooltip-bg: var(--proton-tooltip-bg, rgba(18, 22, 30, 0.94));
-}
-
-:root[data-sg-theme="openwrt2020"] .sg-root,
-:root[data-sg-theme="openwrt2020"] .sg-modal-backdrop {
-	--sg-accent-2: var(--main-bright-color, #00B5E2);
-	--sg-card-2: #f4f6f8;
-}
-
-:root[data-sg-theme="bootstrap"][data-sg-scheme="dark"] .sg-root,
-:root[data-sg-theme="bootstrap"][data-sg-scheme="dark"] .sg-modal-backdrop {
-	--sg-card: #282828;
-	--sg-card-2: #313131;
-	--sg-modal-bg: #262626;
-	--sg-border: #3d3d3d;
-	--sg-border-strong: #545454;
 }
