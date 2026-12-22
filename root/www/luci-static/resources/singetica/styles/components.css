@@ -1,29 +1,46 @@
-/* Seamless full-width canvas inside OpenWrt LuCI bootstrap layout */
+/* Full-bleed edge-to-edge shell inside OpenWrt LuCI bootstrap layout */
 body:has(> #maincontent.container .sg-root) {
 	background-color: var(--sg-bg);
+	padding: 0;
+}
+
+body:has(> #maincontent.container .sg-root) > header {
+	margin: 0;
+	background: #222;
+	box-shadow: none;
+	border-bottom: 1px solid var(--sg-border);
+}
+
+html[data-darkmode="true"] body:has(> #maincontent.container .sg-root) > header {
+	background: var(--sg-rail-bg);
 }
 
 body:has(> #maincontent.container .sg-root) > #maincontent.container {
 	max-width: none;
 	width: 100%;
+	padding: 0;
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+}
+
+body:has(> #maincontent.container .sg-root) > #maincontent.container > div:has(.sg-root) {
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+}
+
+body:has(> #maincontent.container .sg-root) > footer {
+	padding: 12px 16px;
+	margin-top: 0;
+	background: var(--sg-rail-bg);
+	border-top: 1px solid var(--sg-border);
 }
 
 @media (min-width: 961px) {
-	body:has(> #maincontent.container .sg-root) > #maincontent.container {
-		padding-inline: 11px;
-	}
 	body:has(> #maincontent.container .sg-root) > header {
 		padding-left: 31px;
 		padding-right: 16px;
-		background: #222;
-		box-shadow: none;
-		border-bottom: 1px solid var(--sg-border);
-	}
-	html[data-darkmode="true"] body:has(> #maincontent.container .sg-root) > header {
-		background: var(--sg-rail-bg);
-	}
-	body:has(> #maincontent.container .sg-root) > footer {
-		padding-inline: 11px;
 	}
 }
 
@@ -37,9 +54,21 @@ body:has(> #maincontent.container .sg-root) > #maincontent.container {
 	border: 1px solid var(--sg-border);
 }
 
+body:has(> #maincontent.container .sg-root) .sg-root {
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+	border: 0;
+	border-radius: 0;
+}
+
 .sg-shell {
 	display: grid;
 	grid-template-columns: var(--sg-rail-w) minmax(0, 1fr);
+}
+
+body:has(> #maincontent.container .sg-root) .sg-shell {
+	flex: 1 0 auto;
 }
 
 /* Left navigation rail */
