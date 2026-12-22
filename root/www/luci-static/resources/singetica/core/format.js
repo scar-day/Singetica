@@ -118,6 +118,19 @@ function isValidServerHost(host) {
 	});
 }
 
+function formatSkippedSummary(skipped, reasons) {
+	var n = Number(skipped) || 0;
+	if (n <= 0) return '';
+	var r = reasons || {};
+	var parts = [];
+	if (r.xhttp > 0) parts.push(r.xhttp + ' XHTTP (не поддерживается sing-box)');
+	if (r.transport > 0) parts.push(r.transport + ' неподд. транспорт');
+	if (r.invalid_host > 0) parts.push(r.invalid_host + ' служебных строк');
+	if (r.scheme > 0) parts.push(r.scheme + ' неподд. схема');
+	if (r.other > 0) parts.push(r.other + ' прочее');
+	return 'пропущено ' + n + (parts.length ? (': ' + parts.join(', ')) : '');
+}
+
 function cloneJson(obj) {
 	return JSON.parse(JSON.stringify(obj));
 }
@@ -133,5 +146,6 @@ return baseclass.extend({
 	normalizeCidr: normalizeCidr,
 	isValidHostCidr: isValidHostCidr,
 	isValidServerHost: isValidServerHost,
+	formatSkippedSummary: formatSkippedSummary,
 	cloneJson: cloneJson
 });

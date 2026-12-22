@@ -100,6 +100,8 @@ function transport(node, kind, path, host, service) {
 	case 'http': case 'h2':
 		node.transport = { type: 'http', path: path || '/', host: host ? split(host, ',') : [] };
 		return;
+	case 'xhttp': case 'splithttp':
+		die('Транспорт XHTTP не поддерживается sing-box');
 	default:
 		die('Неподдерживаемый транспорт');
 	}
@@ -239,13 +241,18 @@ function subscriptionNodes(body) {
 	const nodes = [];
 	const labels = {};
 	let skipped = 0;
+	const skipped_reasons = {};
+	function addSkip(key) {
+		skipped++;
+		skipped_reasons[key] = (skipped_reasons[key] ?? 0) + 1;
+	}
 	for (let candidate in candidates) {
 		try {
 			if (type(candidate) == 'string' && !trim(candidate))
 				continue;
 			const node = type(candidate) == 'string' ? shareLink(trim(candidate)) : candidate;
 			if (type(node) != 'object' || !node.type || !node.server || !node.server_port || !isValidServerHost(node.server)) {
-				skipped++;
+				addSkip('invalid_host');
 				continue;
 			}
 			const label = substr(replace(node.tag || node.server, /[[:cntrl:]]/g, ' '), 0, 100);
@@ -258,12 +265,22 @@ function subscriptionNodes(body) {
 			push(nodes, node);
 		}
 		catch (error) {
-			skipped++;
+			const msg = type(error) == 'object' ? (error.message ?? '') : ('' + (error ?? ''));
+			if (index(msg, 'XHTTP') >= 0)
+				addSkip('xhttp');
+			else if (index(msg, 'транспорт') >= 0)
+				addSkip('transport');
+			else if (index(msg, 'Недопустимый адрес') >= 0 || index(msg, 'Некорректный адрес') >= 0)
+				addSkip('invalid_host');
+			else if (index(msg, 'Неподдерживаемая схема') >= 0)
+				addSkip('scheme');
+			else
+				addSkip('other');
 		}
 	}
 	if (!length(nodes))
 		die('Подписка не содержит поддерживаемых серверов');
-	return { nodes, skipped };
+	return { nodes, skipped, skipped_reasons };
 }
 
 export { subscriptionNodes, shareLink, isValidServerHost };

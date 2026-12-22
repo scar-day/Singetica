@@ -97,7 +97,7 @@ function importSubscription(url, targetGroup) {
 	}
 	validateProfile(profile);
 	saveState({ ...saved, profile, subscription: url });
-	return { ok: true, imported: length(imported.nodes), skipped: imported.skipped, group: groupTag };
+	return { ok: true, imported: length(imported.nodes), skipped: imported.skipped, skipped_reasons: imported.skipped_reasons, group: groupTag };
 }
 
 function parseLink(args) {
@@ -157,6 +157,7 @@ function probeSubscription(args) {
 	let userinfo = null;
 	let hosts_count = 0;
 	let skipped = 0;
+	let skipped_reasons = {};
 	let hosts = [];
 	let parse_error = null;
 	try {
@@ -194,6 +195,7 @@ function probeSubscription(args) {
 					const parsed = subscriptionNodes(body);
 					hosts_count = length(parsed.nodes);
 					skipped = parsed.skipped;
+					skipped_reasons = parsed.skipped_reasons ?? {};
 					const preview = hosts_count > 30 ? slice(parsed.nodes, 0, 30) : parsed.nodes;
 					hosts = map(preview, n => ({ tag: n.tag, type: n.type, server: n.server, port: n.server_port }));
 				}
@@ -223,6 +225,7 @@ function probeSubscription(args) {
 		userinfo,
 		hosts_count,
 		skipped,
+		skipped_reasons,
 		hosts,
 		parse_error
 	};

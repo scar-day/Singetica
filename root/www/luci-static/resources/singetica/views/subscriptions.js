@@ -171,7 +171,7 @@ return baseclass.extend({
 									]),
 									res.size_bytes != null ? el('span', { class: 'sg-pill sg-num' }, [sgFmt.formatBytes(res.size_bytes)]) : null,
 									el('span', { class: 'sg-pill ' + (res.hosts_count > 0 ? 'sg-pill-ok' : 'sg-pill-warn') }, [
-										'Прокси-хостов: ' + res.hosts_count + (res.skipped ? (' (пропущено ' + res.skipped + ')') : '')
+										'Прокси-хостов: ' + res.hosts_count + (res.skipped ? (' (' + sgFmt.formatSkippedSummary(res.skipped, res.skipped_reasons) + ')') : '')
 									]),
 									res.userinfo ? el('span', { class: 'sg-pill sg-mono' }, [res.userinfo]) : null
 								].filter(Boolean);
@@ -212,9 +212,10 @@ return baseclass.extend({
 									restarted = true;
 								}
 								await ctx.refreshStatus();
+								var skipSubNote = sgFmt.formatSkippedSummary(res.skipped, res.skipped_reasons);
 								sgDom.notice(
 									'Загружено серверов: ' + res.imported +
-									(res.skipped ? '. Пропущено: ' + res.skipped : '') +
+									(skipSubNote ? ('. ' + skipSubNote[0].toUpperCase() + skipSubNote.slice(1)) : '') +
 									' (' + (res.group || 'sub-selection') + ')' +
 									(restarted ? '. Ядро перезапущено.' : '')
 								);

@@ -71,9 +71,10 @@ return baseclass.extend({
 				}
 				await ctx.refreshStatus();
 				selectedGroupName = out.group || targetGroup;
+				var skipNote = sgFmt.formatSkippedSummary(out.skipped, out.skipped_reasons);
 				sgDom.notice(
 					'Подписка обновлена: серверов ' + out.imported +
-					(out.skipped ? (' (пропущено ' + out.skipped + ')') : '') +
+					(skipNote ? (' (' + skipNote + ')') : '') +
 					' в группе «' + (out.group || targetGroup) + '».' +
 					(restarted ? ' Ядро перезапущено.' : ' Нажмите «Применить» вверху для запуска.')
 				);
@@ -151,9 +152,10 @@ return baseclass.extend({
 					await ctx.refreshStatus();
 					selectedGroupName = out.group || targetGroup;
 					render();
+					var skipModalNote = sgFmt.formatSkippedSummary(out.skipped, out.skipped_reasons);
 					sgDom.notice(
 						'Обновлено серверов: ' + out.imported +
-						(out.skipped ? (' (пропущено ' + out.skipped + ')') : '') +
+						(skipModalNote ? (' (' + skipModalNote + ')') : '') +
 						' в группе «' + (out.group || targetGroup) + '».' +
 						(apply ? ' Ядро перезапущено.' : ' Нажмите «Применить» вверху для запуска.')
 					);
